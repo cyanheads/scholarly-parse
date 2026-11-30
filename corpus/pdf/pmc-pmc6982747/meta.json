@@ -1,0 +1,21 @@
+{
+  "id": "pmc-pmc6982747",
+  "format": "pdf",
+  "title": "Camera-Integrable Wide-Bandwidth Antenna for Capsule Endoscope",
+  "identifiers": {
+    "doi": "10.3390/s20010232",
+    "pmcid": "PMC6982747"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6982747.1/PMC6982747.1.pdf",
+  "retrieved": "2026-11-30",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Baek JJ, Kim SW, Kim YT. Camera-Integrable Wide-Bandwidth Antenna for Capsule Endoscope. Sensors (Basel, Switzerland). 2019;20(1):232. doi:10.3390/s20010232",
+  "features": [
+    "single-column",
+    "research-article",
+    "figures"
+  ]
+}

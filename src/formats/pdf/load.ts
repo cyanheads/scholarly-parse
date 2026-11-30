@@ -10,6 +10,7 @@
  */
 
 import { MissingPeerError } from '../../model/result.js';
+import { type HiddenTest, hiddenFormText } from './form-text.js';
 
 /** A run of text in one font at one position, in PDF points with the origin at the page's bottom left. */
 export interface Run {
@@ -200,7 +201,7 @@ export async function loadPdf(
         stop = { error: messageOf(error), page: number };
         break;
       }
-      pages.push({ ...read.size, number, runs: runsOf(read.page, read.items) });
+      pages.push({ ...read.size, number, runs: runsOf(read.page, read.items, read.hidden) });
       read.page.cleanup();
       if (read.stop) stop = { budget: read.stop, page: number };
       else if (tally.operators > budgets.maxOperators && number < count)
@@ -234,6 +235,8 @@ async function readMetadata(document: PdfjsDocument): Promise<PdfMetadata> {
 }
 
 interface PageRead {
+  /** Tells a run a form XObject draws outside its box, which the box clips from the page. */
+  hidden?: HiddenTest;
   items: TextItem[];
   page: PdfjsPage;
   size: { height: number; width: number };
@@ -252,8 +255,13 @@ async function readPage(
   const { items, stop } = await readText(page, tally, budgets);
   // The operator list loads the page's fonts, whose names mark bold, italic, and math runs.
   // Where a text budget stopped reading, the rest of the page is left unread.
-  if (!stop) tally.operators += (await page.getOperatorList()).fnArray.length;
-  return { items, page, size: { height, width }, ...(stop && { stop }) };
+  if (stop) return { items, page, size: { height, width }, stop };
+  const { argsArray, fnArray } = await page.getOperatorList();
+  tally.operators += fnArray.length;
+  // unpdf memoizes the resolved pdf.js build, whose operator codes the form check reads.
+  const { OPS } = await (await loadUnpdf()).getResolvedPDFJS();
+  const hidden = hiddenFormText(fnArray, argsArray as unknown[][], OPS);
+  return { items, page, size: { height, width }, ...(hidden && { hidden }) };
 }
 
 /** Stream a page's text items, each counted toward the text budgets as it arrives. */
@@ -306,8 +314,8 @@ function take(
   return;
 }
 
-/** A page's text items as runs, the page's fonts naming their styles. */
-function runsOf(page: PdfjsPage, items: TextItem[]): Run[] {
+/** A page's text items as runs, the page's fonts naming their styles, less those a form's box hides. */
+function runsOf(page: PdfjsPage, items: TextItem[], hidden?: HiddenTest): Run[] {
   const fonts = new Map<string, FontStyle>();
   const runs: Run[] = [];
   for (const item of items) {
@@ -315,6 +323,7 @@ function runsOf(page: PdfjsPage, items: TextItem[]): Run[] {
     const [a = 0, b = 0, c = 0, d = 0, x = 0, y = 0] = item.transform;
     // Rotated text (a vertical margin stamp) is page furniture; a skew is synthetic italic.
     if (Math.abs(b) > 0.01 || a <= 0) continue;
+    if (hidden?.(item.fontName, x, y)) continue;
     const { codes, ...style } = fontStyle(page, item.fontName, fonts);
     const text = printable(
       codes ? item.str.replace(/./gsu, (char) => codes[char] ?? char) : item.str,

@@ -1,0 +1,13 @@
+{
+  "why": "MDPI Sensors article whose figures are form XObjects holding a whole page of the manuscript's text under the figure image, clipped to the figure's box. pdf.js returns that hidden text too, so each body line read twice and every line became a paragraph. Pins the body read once, in whole paragraphs.",
+  "title": "Camera-Integrable Wide-Bandwidth Antenna for Capsule Endoscope",
+  "quality": "partial",
+  "sectionTitles": ["Introduction", "Antenna Structure", "Antenna Fabrication and Performance Measurement", "Conclusions"],
+  "references": 8,
+  "warnings": ["structure-inferred"],
+  "contains": [
+    "The proposed antenna comprises a camera hole and meandered line.",
+    "A capsule endoscope is an ingestible device used for the endoscopic examination of the digestive tract, which provides"
+  ],
+  "notContains": ["The proposed antenna\n\ncomprises", "digestive\n\ntract"]
+}
