@@ -1,6 +1,6 @@
 # scholarly-parse - Directory Structure
 
-Generated on: 2026-11-15 14:30:01
+Generated on: 2026-11-30 22:04:09
 
 ```text
 scholarly-parse/
@@ -28,6 +28,8 @@ scholarly-parse/
 │   ├── jats/
 │   ├── latexml/
 │   ├── pdf/
+│   ├── sets/
+│   │   └── pmc-pdf.json
 │   ├── tei/
 │   ├── ATTRIBUTION.md
 │   └── README.md
@@ -38,7 +40,9 @@ scholarly-parse/
 │   │   ├── add.ts
 │   │   ├── agreement.ts
 │   │   ├── attribution.ts
+│   │   ├── body-agreement.ts
 │   │   ├── http.ts
+│   │   ├── pmc-set.ts
 │   │   └── sample.ts
 │   ├── test-package/
 │   │   ├── cli.mjs
@@ -110,9 +114,11 @@ scholarly-parse/
 │   │   │   ├── blocks.ts
 │   │   │   ├── context.ts
 │   │   │   ├── float-labels.ts
+│   │   │   ├── form-text.ts
 │   │   │   ├── index.ts
 │   │   │   ├── inline.ts
 │   │   │   ├── layout.ts
+│   │   │   ├── letter-spacing.ts
 │   │   │   ├── lines.ts
 │   │   │   ├── load.ts
 │   │   │   ├── parse.ts
@@ -188,7 +194,9 @@ scholarly-parse/
 │   │   │   ├── budgets.test.ts
 │   │   │   ├── build-pdf.ts
 │   │   │   ├── doi.test.ts
+│   │   │   ├── form-text.test.ts
 │   │   │   ├── layout.test.ts
+│   │   │   ├── letter-spacing.test.ts
 │   │   │   ├── pdf.test.ts
 │   │   │   ├── references.test.ts
 │   │   │   └── tables.test.ts

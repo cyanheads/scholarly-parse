@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.2.4](changelog/0.2.x/0.2.4.md) — 2026-11-30
+
+parsePdf starts paragraphs at indents, bullets, and short sentence-ending lines, and keeps letter-spaced back matter and hidden form text out of the body; corpus:agreement scores PDF body text against JATS.
+
 ## [0.2.3](changelog/0.2.x/0.2.3.md) — 2026-11-15
 
 PDF parsing reads font names under pdf.js 6 and fixes captions in other languages, tables across columns, title superscripts, and wrapped headings; HTML error pages with inline markup are blocked; TEI heading-only abstracts and JATS collaboration affiliations are read.
