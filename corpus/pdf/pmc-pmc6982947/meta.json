@@ -1,0 +1,21 @@
+{
+  "id": "pmc-pmc6982947",
+  "format": "pdf",
+  "title": "An Energy-Efficient Cluster Head Selection Scheme for Energy-Harvesting Wireless Sensor Networks",
+  "identifiers": {
+    "doi": "10.3390/s20010187",
+    "pmcid": "PMC6982947"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6982947.1/PMC6982947.1.pdf",
+  "retrieved": "2026-11-30",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Ren Q, Yao G. An Energy-Efficient Cluster Head Selection Scheme for Energy-Harvesting Wireless Sensor Networks. Sensors (Basel, Switzerland). 2019;20(1):187. doi:10.3390/s20010187",
+  "features": [
+    "single-column",
+    "research-article",
+    "declarations"
+  ]
+}

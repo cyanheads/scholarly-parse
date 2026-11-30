@@ -10,6 +10,7 @@
  */
 import { append, largest } from '../../model/extremes.js';
 import { FLOAT_LABEL, TABLE_LABEL } from './float-labels.js';
+import { respaced } from './letter-spacing.js';
 import type { Page, Run } from './load.js';
 
 /** A line of text in one column: one cell for prose, several for a table row. */
@@ -447,8 +448,15 @@ function restoreInitial(cells: Run[][]): Run[][] {
 }
 
 function makeLine(lineCells: Run[][], page: number, column: number): Line {
-  const cells = restoreInitial(lineCells);
-  const runs = cells.flat();
+  const restored = restoreInitial(lineCells);
+  const runs = restored.flat();
+  const heading = respaced(restored.map(cellText).join(' '));
+  const [first] = runs;
+  // A letter-spaced heading becomes one run spelling the heading, across the line's width.
+  const cells =
+    heading && first
+      ? [[{ ...first, text: heading, width: largest(restored.map(rightOf)) - first.x }]]
+      : restored;
   const chars = runs.reduce((n, run) => n + run.text.replace(/\s/g, '').length, 0) || 1;
   const size = dominantSize(runs);
   const main = runs.filter((run) => half(run.size) === size);

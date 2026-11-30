@@ -1,0 +1,23 @@
+{
+  "id": "pmc-pmc7771167",
+  "format": "pdf",
+  "title": "Age and annual growth rate cause spatial variation in body size in *Phrynocephalus przewalskii* (Agamid)",
+  "identifiers": {
+    "doi": "10.1002/ece3.7013",
+    "pmcid": "PMC7771167"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7771167.1/PMC7771167.1.pdf",
+  "retrieved": "2026-11-30",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Zhao W, Zhao Y, Guo R, Qi Y, Wang X, Li N. Age and annual growth rate cause spatial variation in body size in *Phrynocephalus przewalskii* (Agamid). Ecology and Evolution. 2020;10(24):14189-14195. doi:10.1002/ece3.7013",
+  "features": [
+    "two-column",
+    "research-article",
+    "acknowledgments",
+    "declarations",
+    "orcid"
+  ]
+}

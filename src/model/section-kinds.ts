@@ -7,7 +7,8 @@
 import type { SectionKind } from './document.js';
 
 const TITLE_KINDS: [RegExp, SectionKind][] = [
-  [/^acknowledg/i, 'acknowledgments'],
+  // Advanced Science prints `Acknowlegments`.
+  [/^acknowle?dg/i, 'acknowledgments'],
   [
     /^(data|code|software)\b[^.]{0,40}\bavailability|^availability of data|^data sharing/i,
     'data-availability',
@@ -21,7 +22,8 @@ const TITLE_KINDS: [RegExp, SectionKind][] = [
     /^(competing|conflicts? of) interests?|^declaration|declarations?$|^fund(ing|er)|^author contributions|authorship contribution|^ethic(s|al) (statement|approval|declaration)|^ethics$|^compliance with ethic|^(informed )?consent (statement|for publication)|^institutional review board|^disclosure|^statements$/i,
     'declarations',
   ],
-  [/^(foot|end)notes$|^notes$|^publisher[’']?s note/i, 'notes'],
+  // Wiley lists each author's ORCID iD under its own heading after the body.
+  [/^(foot|end)notes$|^notes$|^(disclaimer\/)?publisher[’']?s note|^orcid(?: ids?)?$/i, 'notes'],
 ];
 
 /** The back-matter kind a heading names, or undefined for an ordinary body section. */

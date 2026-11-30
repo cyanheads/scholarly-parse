@@ -482,6 +482,24 @@ function collect(layout: Layout, title: Set<Line>, notes: NoteLines, lenient: bo
       );
     stack.at(-1)?.lines.push(line);
   };
+  // The line being read.
+  let current = 0;
+  // Whether body text follows each line before the reference list or a back-matter heading,
+  // filled from the last line back on first use, so many run-in labels stay one pass.
+  let bodyAfter: boolean[] | undefined;
+  const bodyFollows = (index: number) => {
+    if (!bodyAfter) {
+      bodyAfter = new Array<boolean>(lines.length).fill(false);
+      for (let j = lines.length - 2; j >= 0; j--) {
+        const next = lines[j + 1] as Line;
+        const name = bareTitle(next.text.trim());
+        bodyAfter[j] =
+          !(words(name) <= 8 && (REFERENCES_HEADING.test(name) || kindFromTitle(name))) &&
+          ((bodySized(next) && words(next.text) >= 5) || (bodyAfter[j + 1] ?? false));
+      }
+    }
+    return bodyAfter[index] ?? false;
+  };
   const open = (section: RawSection) => {
     if (!out.references && REFERENCES_HEADING.test(bareTitle(section.title))) {
       // The reference list stands at the top level whatever its heading style.
@@ -491,12 +509,16 @@ function collect(layout: Layout, title: Set<Line>, notes: NoteLines, lenient: bo
       inReferences = true;
       return;
     }
-    // Back matter (acknowledgements, data availability) never sits inside a body section.
+    // Back matter (acknowledgements, data availability) never sits inside a body section. A
+    // run-in label (`Funding:`) can open a paragraph of the body, so it leaves the body only
+    // when set smaller than the body with no body text after it, as MDPI sets its back
+    // matter: a sidebar beside the body (`Publisher’s Note:`, PLOS's `Funding:`) stays.
     if (
       inReferences ||
-      (!section.style.runIn &&
-        isBackMatter(section) &&
-        stack.some((ancestor) => !isBackMatter(ancestor)))
+      (isBackMatter(section) &&
+        stack.some((ancestor) => !isBackMatter(ancestor)) &&
+        (!section.style.runIn ||
+          ((section.lines[0]?.size ?? bodySize) < bodySize - 0.3 && !bodyFollows(current))))
     ) {
       inReferences = false;
       stack.length = 0;
@@ -507,6 +529,7 @@ function collect(layout: Layout, title: Set<Line>, notes: NoteLines, lenient: bo
   // Lines set above the title (a journal banner, the article type) are never the article's own.
   let beforeTitle = title.size > 0;
   for (let i = 0; i < lines.length; i++) {
+    current = i;
     const line = lines[i] as Line;
     if (title.has(line)) beforeTitle = false;
     if (beforeTitle || title.has(line)) continue;

@@ -1,0 +1,10 @@
+{
+  "why": "MDPI Sensors article whose back matter (`Author Contributions:`, `Funding:`, `Conflicts of Interest:`) is set as bold run-in labels in smaller type after the conclusions. Pins it as back matter at the top level rather than subsections of the conclusions.",
+  "title": "An Energy-Efficient Cluster Head Selection Scheme for Energy-Harvesting Wireless Sensor Networks",
+  "quality": "partial",
+  "sectionTitles": ["Introduction", "Conclusions", "Author Contributions", "Funding", "Conflicts of Interest"],
+  "references": 28,
+  "warnings": ["structure-inferred"],
+  "contains": ["\n## Author Contributions\n", "\n## Conflicts of Interest\n"],
+  "notContains": ["### Author Contributions", "### Funding"]
+}

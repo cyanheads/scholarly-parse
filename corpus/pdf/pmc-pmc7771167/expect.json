@@ -1,0 +1,19 @@
+{
+  "why": "Wiley Ecology and Evolution article whose back-matter headings are set letter-spaced (`R E F E R E N C E S`, `AC K N OW L E D G M E N T S`). Pins each as the heading it spells, so the reference list and back matter leave the body.",
+  "title": "Age and annual growth rate cause spatial variation in body size in *Phrynocephalus przewalskii* (Agamid)",
+  "quality": "partial",
+  "sectionTitles": [
+    "INTRODUCTION",
+    "MATERIALS AND METHODS",
+    "RESULTS",
+    "DISCUSSION",
+    "ACKNOWLEDGMENTS",
+    "CONFLICT OF INTEREST",
+    "AUTHOR CONTRIBUTIONS",
+    "DATA AVAILABILITY STATEMENT"
+  ],
+  "references": 37,
+  "warnings": ["structure-inferred"],
+  "contains": ["## ACKNOWLEDGMENTS", "## DATA AVAILABILITY STATEMENT"],
+  "notContains": ["R E F E R E N C E S", "AC K N OW"]
+}
