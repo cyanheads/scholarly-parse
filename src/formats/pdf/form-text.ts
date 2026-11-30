@@ -3,7 +3,7 @@
  * clips from the page. MDPI embeds a figure as a form holding a whole page of the
  * manuscript's text with the figure image over it: the figure shows, but pdf.js returns
  * the hidden page's text too, so the body reads twice. A run is hidden when its font is
- * drawn only inside forms and it lies outside every form's box.
+ * drawn only inside forms that a box clips and it lies outside every form's box.
  * @module src/formats/pdf/form-text
  */
 
@@ -19,12 +19,23 @@ interface Box {
 
 /** The pdf.js operator codes this module reads. */
 export interface FormOps {
+  beginGroup: number;
   paintFormXObjectBegin: number;
   paintFormXObjectEnd: number;
   restore: number;
   save: number;
   setFont: number;
+  setGState: number;
   transform: number;
+}
+
+/** A form being drawn: the state its end returns to, and whether a box clips what it draws. */
+interface Form {
+  /** This form or one around it has a box. */
+  clipped: boolean;
+  ctm: Matrix;
+  /** Saves open when the form began: a restore inside it never reaches past them. */
+  saves: number;
 }
 
 /** Whether a run, by its font and position, is clipped from the page by its form's box. */
@@ -63,8 +74,9 @@ function mapBox([x0, y0, x1, y1]: number[], m: Matrix): Box {
 }
 
 /**
- * The test for a page's operator list, or undefined when no font is drawn only inside forms.
- * Positions are checked with a margin of 2 pt, so a glyph set on a box's edge stays.
+ * The test for a page's operator list, or undefined when no font is drawn only inside
+ * clipped forms. Positions are checked with a margin of 2 pt, so a glyph set on a box's
+ * edge stays.
  */
 export function hiddenFormText(
   fnArray: number[],
@@ -74,26 +86,38 @@ export function hiddenFormText(
   const inForms = new Set<string>();
   const outside = new Set<string>();
   const boxes: Box[] = [];
-  const stack: Matrix[] = [];
+  const saved: Matrix[] = [];
+  const forms: Form[] = [];
   let ctm = IDENTITY;
-  let depth = 0;
+  // Text a form draws with no box around it can be anywhere, so its font counts as outside.
+  const setFont = (name: unknown) => (forms.at(-1)?.clipped ? inForms : outside).add(String(name));
   for (const [i, fn] of fnArray.entries()) {
     const args = argsArray[i] ?? [];
-    if (fn === ops.save) stack.push(ctm);
-    else if (fn === ops.restore) ctm = stack.pop() ?? IDENTITY;
-    else if (fn === ops.transform) ctm = multiply(args as Matrix, ctm);
+    if (fn === ops.save) saved.push(ctm);
+    else if (fn === ops.restore) {
+      // A content stream restores only what it saved, as pdf.js's text layer reads it.
+      if (saved.length > (forms.at(-1)?.saves ?? 0)) ctm = saved.pop() as Matrix;
+    } else if (fn === ops.transform) ctm = multiply(args as Matrix, ctm);
     else if (fn === ops.paintFormXObjectBegin) {
-      stack.push(ctm);
-      const [matrix, bbox] = args as [Matrix | null | undefined, number[] | null | undefined];
+      const [matrix, bbox] = args as [Matrix | null, number[] | null];
+      // pdf.js moves a transparency group's box to the `beginGroup` just before.
+      const group = fnArray[i - 1] === ops.beginGroup ? argsArray[i - 1]?.[0] : undefined;
+      const box = bbox ?? (group as { bbox?: number[] | null } | undefined)?.bbox;
+      const own = box?.length === 4 ? box : undefined;
+      forms.push({ clipped: !!own || !!forms.at(-1)?.clipped, ctm, saves: saved.length });
       if (matrix) ctm = multiply(matrix, ctm);
-      if (bbox && bbox.length === 4) boxes.push(mapBox(bbox, ctm));
-      depth++;
+      if (own) boxes.push(mapBox(own, ctm));
     } else if (fn === ops.paintFormXObjectEnd) {
-      ctm = stack.pop() ?? IDENTITY;
-      depth = Math.max(0, depth - 1);
-    } else if (fn === ops.setFont) {
-      const name = String(args[0]);
-      (depth > 0 ? inForms : outside).add(name);
+      const form = forms.pop();
+      if (form) {
+        ctm = form.ctm;
+        saved.length = form.saves;
+      }
+    } else if (fn === ops.setFont) setFont(args[0]);
+    else if (fn === ops.setGState) {
+      // An ExtGState can set the font too: `[['Font', [name, size]], …]`.
+      for (const [key, value] of args[0] as [string, unknown][])
+        if (key === 'Font') setFont((value as unknown[])[0]);
     }
   }
   const formOnly = new Set([...inForms].filter((name) => !outside.has(name)));
