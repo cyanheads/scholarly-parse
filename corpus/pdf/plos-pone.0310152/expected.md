@@ -418,7 +418,13 @@ The model presented in this study is generic and applicable to various epidemic 
 
 ## Author Contributions
 
-Conceptualization: Malay Banerjee, Amit K. Chattopadhyay. Data curation: Samiran Ghosh. Formal analysis: Samiran Ghosh, Malay Banerjee, Amit K. Chattopadhyay. Investigation: Samiran Ghosh, Amit K. Chattopadhyay. Methodology: Samiran Ghosh, Malay Banerjee, Amit K. Chattopadhyay. Software: Samiran Ghosh. Supervision: Malay Banerjee. Validation: Samiran Ghosh. Visualization: Samiran Ghosh. Writing – original draft: Samiran Ghosh, Malay Banerjee, Amit K. Chattopadhyay. Writing – review & editing: Malay Banerjee, Amit K. Chattopadhyay.
+Conceptualization: Malay Banerjee, Amit K. Chattopadhyay. Data curation: Samiran Ghosh.
+
+Formal analysis: Samiran Ghosh, Malay Banerjee, Amit K. Chattopadhyay. Investigation: Samiran Ghosh, Amit K. Chattopadhyay.
+
+Methodology: Samiran Ghosh, Malay Banerjee, Amit K. Chattopadhyay. Software: Samiran Ghosh. Supervision: Malay Banerjee. Validation: Samiran Ghosh. Visualization: Samiran Ghosh.
+
+Writing – original draft: Samiran Ghosh, Malay Banerjee, Amit K. Chattopadhyay. Writing – review & editing: Malay Banerjee, Amit K. Chattopadhyay.
 
 ## References
 

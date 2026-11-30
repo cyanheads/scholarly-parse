@@ -1,0 +1,12 @@
+{
+  "why": "BMC two-column article whose paragraphs are separated only by a first-line indent of exactly 0.8 em, with no extra space between them. Pins each indented paragraph as its own paragraph rather than merged into the one before it.",
+  "title": "Association of COVID-19 mortality with politics and on-demand testing in 217 U.S. counties",
+  "quality": "partial",
+  "sectionTitles": ["Background", "Data and methods", "Results", "Discussion", "Conclusions"],
+  "references": 28,
+  "warnings": ["structure-inferred"],
+  "contains": [
+    "demanding ransom to restore them [4].\n\nThe cities where the virus was initially most prevalent"
+  ],
+  "notContains": ["restore them [4]. The cities where"]
+}

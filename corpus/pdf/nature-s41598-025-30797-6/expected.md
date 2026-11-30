@@ -32,7 +32,13 @@ The main objective of this work is to derive exact closed-form solutions for the
 
 To achieve this, we utilize the improved modified extended tanh function method, a powerful symbolic technique for solving nonlinear evolution equations. The major contributions are summarized as follows:
 
-• Analytical investigation of the sixth-order NLSE hierarchy and its physical relevance. • Construction of new exact solutions, including bright, dark, and singular solitons. • Derivation of additional periodic solutions expressed in terms of Jacobi and Weierstrass elliptic functions. • Numerical visualization of selected solutions in 2D and 3D to illustrate propagation dynamics.
+• Analytical investigation of the sixth-order NLSE hierarchy and its physical relevance.
+
+• Construction of new exact solutions, including bright, dark, and singular solitons.
+
+• Derivation of additional periodic solutions expressed in terms of Jacobi and Weierstrass elliptic functions.
+
+• Numerical visualization of selected solutions in 2D and 3D to illustrate propagation dynamics.
 
 ## Proposed technique
 

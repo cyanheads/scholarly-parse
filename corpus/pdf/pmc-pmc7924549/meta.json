@@ -1,0 +1,21 @@
+{
+  "id": "pmc-pmc7924549",
+  "format": "pdf",
+  "title": "Automated language essay scoring systems: a literature review",
+  "identifiers": {
+    "doi": "10.7717/peerj-cs.208",
+    "pmcid": "PMC7924549"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7924549.1/PMC7924549.1.pdf",
+  "retrieved": "2026-11-30",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Hussein MA, Hassan H, Nassef M. Automated language essay scoring systems: a literature review. PeerJ Computer Science. 2019;5:e208. doi:10.7717/peerj-cs.208",
+  "features": [
+    "single-column",
+    "review",
+    "lists"
+  ]
+}

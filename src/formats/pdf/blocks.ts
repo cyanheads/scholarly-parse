@@ -291,13 +291,31 @@ function captionBlock(lines: Line[]): FigureBlock | TableBlock {
   return { type: 'figure', ...(label && { label }), ...(caption && { caption }) };
 }
 
-/** A new paragraph starts after vertical space, at an indented first line, or after a short line that ends a sentence. */
+/**
+ * A line that ends a sentence, a superscript citation number after the stop included
+ * (`…in Sweden.19`). The citation needs a stop after a non-digit, so a line ending in a
+ * decimal (`p < 0.05`, `Table 1.2`) does not end one.
+ */
+const SENTENCE_END = /(?:(?<!\d)[.!?:]["”’)]?\d{1,3}(?:[,–-]\d{1,3})*|[.!?:]["”’)]?)$/u;
+
+/** A list item's bullet at the start of a line. */
+const BULLET = /^[•◦▪▸►‣∙●○■□]\s/u;
+
+/**
+ * A new paragraph starts after vertical space, at a bulleted line, or after a line that
+ * ends a sentence when the next is indented half an em or more, or opens with a capital
+ * and runs on four ems or more past it.
+ */
 function startsParagraph(line: Line, previous: Line, lineGap: number): boolean {
+  if (BULLET.test(line.text)) return true;
   if (line.page !== previous.page || line.column !== previous.column) {
-    return /[.!?:]["”’)]?$/.test(previous.text) && /^\p{Lu}/u.test(line.text);
+    return SENTENCE_END.test(previous.text) && /^\p{Lu}/u.test(line.text);
   }
   const gap = previous.y - line.y;
   if (gap > lineGap * 1.45 || gap < 0) return true;
-  if (line.x > previous.x + line.size * 0.8 && /[.!?:]["”’)]?$/.test(previous.text)) return true;
-  return false;
+  if (!SENTENCE_END.test(previous.text)) return false;
+  if (line.x > previous.x + line.size * 0.5) return true;
+  // A line that ends a sentence well short of the next, which opens with a capital: the
+  // last line of a paragraph set without indents.
+  return /^\p{Lu}/u.test(line.text) && line.right - previous.right > line.size * 4;
 }

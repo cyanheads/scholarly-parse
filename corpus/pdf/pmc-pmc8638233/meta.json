@@ -1,0 +1,21 @@
+{
+  "id": "pmc-pmc8638233",
+  "format": "pdf",
+  "title": "Association of COVID-19 mortality with politics and on-demand testing in 217 U.S. counties",
+  "identifiers": {
+    "doi": "10.1186/s12889-021-12063-2",
+    "pmcid": "PMC8638233"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC8638233.2/PMC8638233.2.pdf",
+  "retrieved": "2026-11-30",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Robertson LS. Association of COVID-19 mortality with politics and on-demand testing in 217 U.S. counties. BMC Public Health. 2021;21:2203. doi:10.1186/s12889-021-12063-2",
+  "features": [
+    "two-column",
+    "research-article",
+    "tables"
+  ]
+}

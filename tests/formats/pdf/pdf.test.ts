@@ -497,6 +497,33 @@ describe('parsePdf', () => {
     expect(second).toMatch(/^Right column line 1 .* right column line 8 of the second part$/);
   });
 
+  it.each([
+    ['a decimal', 'significant at p < 0.05', 1],
+    ['a section number', 'described in Table 1.2', 1],
+    ['a citation number after a full stop', 'as reported in Sweden.19', 2],
+  ])(
+    'runs a paragraph on into the next column after %s unless it ends a sentence',
+    async (_, end, count) => {
+      const left = Array.from({ length: 8 }, (_, i) =>
+        i === 7 ? `It was ${end}` : `Left column line ${i + 1} of the first part`,
+      );
+      const right = Array.from({ length: 8 }, (_, i) => `Then column line ${i + 1} goes on`);
+      const document = await parse(
+        buildPdf({
+          pages: [
+            [
+              { font: 'bold', size: 20, text: 'Two columns of running text', x: 72, y: 720 },
+              { font: 'bold', size: 12, text: '1 Introduction', x: 72, y: 660 },
+              ...paragraph(left, { y: 640 }),
+              ...paragraph(right, { x: 320, y: 640 }),
+            ],
+          ],
+        }),
+      );
+      expect(texts(document.body[0]?.blocks ?? [])).toHaveLength(count);
+    },
+  );
+
   describe('a first-page margin column', () => {
     const ABSTRACT_LINES = [
       'Phase separation is the driving force behind formation of various biomolecular',

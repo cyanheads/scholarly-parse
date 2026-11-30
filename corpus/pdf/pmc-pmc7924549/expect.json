@@ -1,0 +1,11 @@
+{
+  "why": "PeerJ single-column review with bulleted lists set without vertical space: each bullet item starts its own paragraph rather than running on from the line before it.",
+  "title": "Automated language essay scoring systems: a literature review",
+  "quality": "partial",
+  "references": 33,
+  "warnings": ["structure-inferred"],
+  "contains": [
+    "\n\n• The text is too brief (a student may write more).\n\n• The essay text does not look like other essays on the topic (the essay is off-topic).\n\n"
+  ],
+  "notContains": ["following: • The text is too brief"]
+}
