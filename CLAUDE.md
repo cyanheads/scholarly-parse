@@ -26,7 +26,8 @@ The two test lanes run one after the other, since the linear-time tests measure 
 | `bun run test:package` | Build, pack, install the tarball and the optional peers into a temp app, and parse one fixture per format through each subpath and `parse()` on Node, Bun, and `workerd`, against its `expected.md` |
 | `bun run corpus:snapshot` | Rewrite `expected.md` snapshots — review every diff before committing |
 | `bun run corpus:sample` | Wild sampling: fetch fresh openly licensed documents, run invariants, report failure classes (network; see `.env.example`) |
-| `bun run corpus:agreement` | Cross-format agreement: each rosetta work's formats measured against its JATS parse |
+| `bun run corpus:agreement` | Cross-format agreement: each rosetta work's formats measured against its JATS parse, body text included |
+| `bun run corpus:agreement --set tuning\|heldout` | The PMC PDF set's PDFs measured against their JATS (fetch first: `bun run scripts/corpus/pmc-set.ts fetch`) |
 | `bun run changelog:build` | Regenerate `CHANGELOG.md` from `changelog/` |
 | `bun run tree` | Regenerate `docs/tree.md` |
 | `bun run list-skills` | Index of `skills/` |
@@ -46,7 +47,7 @@ Bytes or text in → a format parser → `ScholarlyDocument` → a renderer. Not
 | `src/xml/` | Shared `fast-xml-parser` configuration and ordered-tree helpers |
 | `corpus/<format>/<id>/` | Fixture documents with `meta.json`, `expect.json`, `expected.md` |
 | `tests/corpus/` | The corpus runner, invariants, and the `features` vocabulary |
-| `scripts/corpus/` | Corpus collection, wild sampling, attribution generation |
+| `scripts/corpus/` | Corpus collection, wild sampling, attribution generation, the PMC PDF set, cross-format agreement |
 | `scripts/test-package.ts`, `scripts/test-package/` | The packed-package smoke (`test:package`): the shared smoke, its Node and Bun entry, and its `workerd` entry and config |
 
 ## The rules that matter

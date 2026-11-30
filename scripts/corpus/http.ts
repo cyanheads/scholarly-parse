@@ -18,6 +18,8 @@ const PACE_MS = {
   grobid: 0,
   ncbi: 350,
   openalex: 100,
+  /** PMC's article datasets on S3 (`pmc-oa-opendata`). */
+  pmc: 100,
   publisher: 1000,
 };
 export type Upstream = keyof typeof PACE_MS;

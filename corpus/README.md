@@ -14,6 +14,10 @@ corpus/<format>/<fixture-id>/
 
 `<format>` is `jats`, `tei`, `latexml`, `html`, or `pdf`. A fixture ID is `<origin>-<identifier>` in lowercase, e.g. `epmc-pmc10635526`, `arxiv-2401.04088v1`, `grobid-pone.0322148`.
 
+## Measurement sets
+
+`corpus/sets/` lists documents by identifier for measurement only; their files are never committed. `sets/pmc-pdf.json` is about 300 PMC open-access articles (CC BY or CC0) with both a PDF and JATS XML, each pinned to its PMC version and file MD5s, split into `tuning` and `heldout`. `bun run scripts/corpus/pmc-set.ts fetch` downloads them to `.corpus-cache/pmc-set/`; `select` redraws the list and is not rerun once scores are being compared against it.
+
 ## meta.json
 
 ```json
