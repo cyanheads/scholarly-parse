@@ -81,7 +81,7 @@ Every parsing bug fixed in a consumer before this package existed becomes a name
 3. Model renderers and the JATS parser, first matching the behavior it had in `pubmed-mcp-server`, then reshaped to the model.
 4. LaTeXML, then TEI, then HTML with `detect()`, then PDF.
 5. Wild-sampling rounds per format until they stop finding new failure classes. The pass-rate bar is set after the first round.
-6. 0.1.0: all five formats, the corpus green, a sampling report per format. The first consumer is `openaccess-mcp-server`; `pubmed-mcp-server`, `arxiv-mcp-server`, and `biorxiv-mcp-server` follow in their own releases.
+6. 0.1.0: all five formats, the corpus green, a sampling report per format. The first consumer is `open-access-papers-mcp-server`; `pubmed-mcp-server`, `arxiv-mcp-server`, and `biorxiv-mcp-server` follow in their own releases.
 
 ## Decisions
 

@@ -102,7 +102,7 @@ Bytes or text in → a format parser → `ScholarlyDocument` → a renderer. Not
 
 ## Related repos
 
-- `cyanheads/openaccess-mcp-server` — first consumer (resolve a paper reference, fetch its open copy, parse it here)
+- `cyanheads/open-access-papers-mcp-server` — planned first consumer (resolve a paper reference, fetch its open copy, parse it here)
 - `cyanheads/pubmed-mcp-server`, `cyanheads/arxiv-mcp-server`, `cyanheads/biorxiv-mcp-server` — later consumers; their closed parsing issues seed the regression fixtures
 - `cyanheads/mcp-ts-core` — [#558](https://github.com/cyanheads/mcp-ts-core/issues/558) pages a long document for an MCP tool from this package's `toSections()` output
 
