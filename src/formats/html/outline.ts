@@ -19,7 +19,7 @@ import { largest } from '../../model/extremes.js';
 import { floatKind } from './blocks.js';
 import { type HtmlContext, isFurniture } from './context.js';
 import { isReferenceBox } from './references.js';
-import { BELOW, below, plainText, textIs, textLength } from './subtree.js';
+import { headingLevel, plainText, textIs, textLength } from './subtree.js';
 
 // ─── Article region ─────────────────────────────────────────────────────────
 
@@ -105,26 +105,7 @@ export function contentRoot(document: Document): Element | undefined {
 
 // ─── Headings ───────────────────────────────────────────────────────────────
 
-const HEADING = /^h([1-6])$/;
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
-
-/** Longest text of a `<div>` styled as a heading that is one. */
-const MAX_HEADING_LENGTH = 300;
-
-/**
- * An element's heading level, or undefined when it is not a heading. A short `<div>` with
- * no block inside it and a class named for a heading tag is one (Copernicus heads its
- * sections `<div class="h1">`); a `<p class="h5">` is a label (Frontiers' `Keywords`).
- */
-function headingLevel(element: Element, ctx: HtmlContext): number | undefined {
-  const tag = tagOf(element);
-  const level = HEADING.exec(tag)?.[1];
-  if (level) return Number(level);
-  if (tag !== 'div') return;
-  const styled = Array.from(element.classList).find((name) => HEADING.test(name));
-  if (!styled || below(element, ctx).kinds & BELOW.block) return;
-  return textLength(element, ctx) <= MAX_HEADING_LENGTH ? Number(styled.slice(1)) : undefined;
-}
 
 /** True when a heading's text is `title`, whitespace collapsed and case ignored. */
 function readsAs(heading: Element, title: string, ctx: HtmlContext): boolean {

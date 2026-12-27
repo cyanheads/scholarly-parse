@@ -21,6 +21,7 @@ import { doiInText, normalizeDoi } from '../../model/doi.js';
 import { trimTrailing } from '../../model/trailing.js';
 import { collapseInline } from '../../render/inline.js';
 import { isLinkList, LINK_LABEL } from './blocks.js';
+import { namedFor } from './box-names.js';
 import { type HtmlContext, isFurniture, nameTokens } from './context.js';
 import { BACK_LINK, inlineMarkdown, safeDecode } from './inline.js';
 import { textLength } from './subtree.js';
@@ -33,17 +34,6 @@ const TEXT_TOKENS = new Set(['citation', 'cite', 'content', 'text', 'mixed']);
 /** Elements a publisher marks as a reference list. */
 const LIST_TAGS: ReadonlySet<string> = new Set(['div', 'ol', 'section', 'ul']);
 
-/**
- * A class or ID that names a reference list, as its word tokens: `ref-list` (Highwire,
- * F1000, Copernicus), `references` (PLOS, OJS), `References` (Frontiers),
- * `c-article-references` (Springer Nature), `references-list` (Cambridge). The name ends
- * there, but for a number (`ref-list-1`): `References__item` is a part of a list.
- */
-const LIST_NAME = /(?:^| )(?:ref(?:erences?)? list|references|bibliography)(?: \d+)?$/;
-
-/** A name that says a region has references or shows them, not that it is the list: `has-references`. */
-const ABOUT_LIST = /(?:^| )(?:has|hide|in|jump|no|show|to|toggle|view|with|without) /;
-
 /** Longest text an element can have and be too short for a reference. */
 const SHORT_TEXT = 20;
 
@@ -54,12 +44,8 @@ const SHORT_TEXT = 20;
  */
 export function isReferenceBox(element: Element, ctx: HtmlContext): boolean {
   if (!LIST_TAGS.has(tagOf(element))) return false;
-  const names = [...element.classList, element.getAttribute('id') ?? ''];
-  const named = names.some((name) => {
-    const words = nameTokens(name).join(' ');
-    return LIST_NAME.test(words) && !ABOUT_LIST.test(words);
-  });
-  if (!named && element.getAttribute('role') !== 'doc-bibliography') return false;
+  if (!namedFor(element, ctx).list && element.getAttribute('role') !== 'doc-bibliography')
+    return false;
   return textLength(element, ctx) > SHORT_TEXT && !isLinkList(element, ctx);
 }
 

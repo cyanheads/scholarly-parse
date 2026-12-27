@@ -74,6 +74,8 @@ export const BELOW = {
 export interface Below {
   /** The first, in document order, that reads as a caption and has text, with no furniture between. */
   firstCaption?: Element | undefined;
+  /** The first heading with text, as {@link headingLevel} knows one. */
+  firstHeading?: Element | undefined;
   firstImage?: Element | undefined;
   firstMath?: Element | undefined;
   /** The first `script[type^="math/"]`. */
@@ -152,10 +154,10 @@ export function below(element: Element, ctx: HtmlContext): Below {
     if (tag !== 'noscript' || facts.images === 0)
       facts.images = Math.min(2, facts.images + (tag === 'img' ? 1 : 0) + (inner?.images ?? 0));
     facts.tables = Math.min(2, facts.tables + (tag === 'table' ? 1 : 0) + (inner?.tables ?? 0));
-    const level = Number(/^h([1-6])$/.exec(tag)?.[1]);
-    const own = level && textLength(child, ctx) > 0 ? { count: 1, level } : inner?.headings;
-    const headings = topHeadings(facts.headings, own);
+    const level = textLength(child, ctx) > 0 ? headingLevel(child, ctx) : undefined;
+    const headings = topHeadings(facts.headings, level ? { count: 1, level } : inner?.headings);
     if (headings) facts.headings = headings;
+    facts.firstHeading ??= level ? child : inner?.firstHeading;
     facts.firstImage ??= tag === 'img' ? child : inner?.firstImage;
     facts.firstMath ??= tag === 'math' ? child : inner?.firstMath;
     facts.firstMathScript ??=
@@ -178,6 +180,28 @@ export function below(element: Element, ctx: HtmlContext): Below {
   }
   ctx.subtrees.below.set(element, facts);
   return facts;
+}
+
+// ─── Headings ───────────────────────────────────────────────────────────────
+
+const HEADING = /^h([1-6])$/;
+
+/** Longest text of a `<div>` styled as a heading that is one. */
+const MAX_HEADING_LENGTH = 300;
+
+/**
+ * An element's heading level, or undefined when it is not a heading. A short `<div>` with
+ * no block inside it and a class named for a heading tag is one (Copernicus heads its
+ * sections `<div class="h1">`); a `<p class="h5">` is a label (Frontiers' `Keywords`).
+ */
+export function headingLevel(element: Element, ctx: HtmlContext): number | undefined {
+  const tag = tagOf(element);
+  const level = HEADING.exec(tag)?.[1];
+  if (level) return Number(level);
+  if (tag !== 'div') return;
+  const styled = Array.from(element.classList).find((name) => HEADING.test(name));
+  if (!styled || below(element, ctx).kinds & BELOW.block) return;
+  return textLength(element, ctx) <= MAX_HEADING_LENGTH ? Number(styled.slice(1)) : undefined;
 }
 
 // ─── Text ───────────────────────────────────────────────────────────────────

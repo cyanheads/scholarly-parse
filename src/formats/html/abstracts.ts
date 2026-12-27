@@ -265,6 +265,7 @@ export async function withTagAbstracts(
     const sections: Section[] = [{ blocks, id, kind: 'body', sections: [] }];
     abstracts.push({ kind: 'main', ...(language && { language }), sections });
     for (const each of languages) had.add(each);
+    if (!language) had.add(primaryLanguage(articleLanguage ?? 'en'));
   }
   return ranked(abstracts, articleLanguage);
 }

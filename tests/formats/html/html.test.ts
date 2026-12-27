@@ -876,6 +876,56 @@ describe('landing pages', () => {
       }
   });
 
+  it.each([
+    ['data-citation', 'Data citation'],
+    ['the-role-of-authors', 'The role of authors'],
+    ['choosing-a-license', 'Choosing a license¶'],
+    ['copyright', 'Copyright of model output'],
+    ['how-llms-invent-references-1', '3. How LLMs invent references'],
+    ['writing-an-abstract', 'Writing an abstract'],
+  ])('reads a section with the ID %s, made from its own title, as text', async (id, title) => {
+    const section = (name: string, heading: string) =>
+      `<section id="${name}"><h2>${heading}</h2><p>${PROSE}</p><ul><li>${PROSE}</li></ul></section>`;
+    const document = await parse(
+      page(
+        `${section('introduction', 'Introduction')}${section(id, title)}${section('discussion', 'Discussion')}`,
+      ),
+    );
+    expect(document.body.map((s) => s.id)).toEqual(['introduction', id, 'discussion']);
+    expect(document.abstracts).toEqual([]);
+    expect(document.references).toEqual([]);
+  });
+
+  it('reads a box by an ID its title repeats when that is the whole name', async () => {
+    const document = await parse(
+      page(`<section id="abstract"><h2>Abstract in brief</h2><p>Short.</p></section>
+        <section id="introduction"><h2>Introduction</h2><p>${PROSE}</p></section>
+        <section id="references"><h2>References and further reading</h2><ol><li>Roe R. A cited work. 2020.</li></ol></section>
+        <section id="funding"><h2>Funding</h2><p>None.</p></section>
+        <section id="authors"><h2>Authors</h2><p>Jane Doe</p></section>`),
+    );
+    expect(document.abstracts.map((a) => a.title)).toEqual(['Abstract in brief']);
+    expect(document.references).toHaveLength(1);
+    expect(document.body.map((s) => s.title)).toEqual(['Introduction']);
+    expect(document.back.map((s) => s.title)).toEqual(['Funding']);
+  });
+
+  it('counts a <div class="h1"> as a heading of the box around it', async () => {
+    const section = (title: string) => `<div class="h1">${title}</div><p>${PROSE}</p>`;
+    const document = await parse(
+      page(`<div class="copyright">${section('Methods')}${section('Results')}</div>`),
+    );
+    expect(document.body.map((s) => s.title)).toEqual(['Methods', 'Results']);
+  });
+
+  it('reads the name of a box once, however many sections are in it', async () => {
+    await expectLinear(
+      (n) => page(`<div id="${'box-'.repeat(n)}x">${'<h2>x</h2><p>y</p>'.repeat(n)}</div>`),
+      (html) => parseHtml(html),
+      { from: 250, to: 4_000 },
+    );
+  });
+
   it('reads the abstracts a page’s tags declare in other languages, the article’s own as the main one', async () => {
     const tag = (language: string, text: string) =>
       `<meta name="DC.Description" xml:lang="${language}" content="${text}">`;
@@ -906,6 +956,17 @@ describe('landing pages', () => {
     expect(repeated.abstracts.map((a) => a.kind)).toEqual(['main']);
     const reworded = await parse(ojs(abstract, { meta: tag('en', 'Soil, briefly.') }));
     expect(reworded.abstracts.map((a) => [a.kind, a.title])).toEqual([['main', 'Resumen']]);
+
+    // A tag that declares no language is taken to be in the article's, so one in that language adds none.
+    const undeclared = await parse(
+      ojs('', {
+        meta: `<meta name="citation_abstract" content="Soil holds water.">${tag('en', 'We ask what soil holds.')}${tag('es', 'Preguntamos qué hay en el suelo.')}`,
+      }),
+    );
+    expect(undeclared.abstracts.map((a) => [a.kind, a.language])).toEqual([
+      ['main', undefined],
+      ['translated', 'es'],
+    ]);
   });
 
   it('reads an article’s closing translation as an abstract, and its closing summary as text', async () => {
@@ -918,6 +979,17 @@ describe('landing pages', () => {
       ['translated', 'Resumen'],
     ]);
     expect(translated.body.map((s) => s.title)).toEqual(['Introduction']);
+
+    // Where no heading names the article's own abstract, the text ahead of the translation is still the article.
+    const article = `<h2>Introduction</h2><p>${PROSE}</p><h2>Methods</h2><p>${PROSE}</p>`;
+    const list = '<h2>References</h2><ol><li>Roe R. A cited work. 2020.</li></ol>';
+    const closing = '<h2>Résumé</h2><p>Un résumé.</p>';
+    const alone = await parse(page(`${article}${closing}`));
+    expect(alone.abstracts.map((a) => a.title)).toEqual(['Résumé']);
+    expect(alone.body.map((s) => s.title)).toEqual(['Introduction', 'Methods']);
+    const listed = await parse(page(`${article}${list}${closing}`));
+    expect(listed.body.map((s) => s.title)).toEqual(['Introduction', 'Methods']);
+    expect(listed.references).toHaveLength(1);
 
     for (const title of ['Summary', 'Zusammenfassung', 'Key points']) {
       const summed = await parse(
@@ -1363,6 +1435,18 @@ describe('figures and tables', () => {
       read('a'),
       read('b'),
     ]);
+    // An ID around a figure is that figure's, not each panel's.
+    const unnamed = panel('a').replace(' id="pa"', '');
+    const { id: _, ...withoutId } = read('a');
+    expect(await figures(`<div id="f1"><figure>${unnamed}${main}</figure></div>`)).toEqual([
+      expect.objectContaining({ label: 'Figure 1' }),
+      withoutId,
+    ]);
+    expect(await figures(`<figure id="f1">${unnamed}${main}</figure>`)).toEqual([
+      expect.objectContaining({ id: 'f1' }),
+      withoutId,
+    ]);
+    expect(await figures(`<div id="f1">${unnamed}</div>`)).toEqual([{ ...withoutId, id: 'f1' }]);
   });
 
   it('reads figures nested in figures in time linear in how many there are', async () => {
@@ -1713,15 +1797,33 @@ describe('references', () => {
       expect(document.body.map((s) => s.title)).toEqual(['Introdução']);
     });
 
+    it('reads a numbered note whole, and no counter as one', async () => {
+      const { footnotes } = await parse(
+        page(`<h2>Introdução</h2><p>${PROSE}</p><h2>Referências</h2><ul class="refList">${items}</ul>
+          <h2>1</h2><p>O termo é recente.</p><h3>Fontes</h3><p>Ver o prólogo.</p>
+          <div class="citation"><h2>2</h2><span>Citations</span></div><h2>140</h2><span>Views</span>
+          <h2>2</h2><p>Outra nota.</p>`),
+      );
+      expect(footnotes).toEqual([
+        { label: '1', text: 'O termo é recente. Fontes Ver o prólogo.' },
+        { label: '2', text: 'Outra nota.' },
+      ]);
+    });
+
     it('keeps the text of a review that sets the work it reviews, marked as a reference list, before it', async () => {
       const document = await parse(
         page(`<div id="references" class="section clearfix"><div class="reference">${ENTRIES[0]}</div></div>
-          <div id="text" class="section"><h2>Texte intégral</h2><p>${PROSE}</p></div>
+          <div id="text" class="section"><h2>Texte intégral</h2><p>${PROSE}</p>
+            <h2 class="texte">Un premier thème</h2><p>${PROSE}</p><h2 class="texte">Un second thème</h2><h3>Suite</h3><p>${PROSE}</p></div>
           <div id="authors" class="section"><h2>Auteur</h2><p>Jane Doe</p></div>
           <div class="tools"><h2>Partager</h2><p>Par courriel.</p></div>`),
       );
       expect(document.references.map((r) => r.text)).toEqual([ENTRIES[0]]);
-      expect(document.body.map((s) => s.title)).toEqual(['Texte intégral']);
+      expect(document.body.map((s) => [s.title, s.sections.map((sub) => sub.title)])).toEqual([
+        ['Texte intégral', []],
+        ['Un premier thème', []],
+        ['Un second thème', ['Suite']],
+      ]);
     });
 
     it('finds marked lists in time linear in how many there are and how deep they nest', async () => {

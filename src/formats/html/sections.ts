@@ -1,7 +1,6 @@
 /**
  * @fileoverview A publisher page's raw sections as model sections, and what the page says
- * a section is by the name of the box around it. Themes and platforms name those boxes in
- * English whatever language the page's headings are in.
+ * a section is by the name of the box around it.
  * @module src/formats/html/sections
  */
 
@@ -10,7 +9,8 @@ import type { Block, Section, SectionKind } from '../../model/document.js';
 import { issueId } from '../../model/section-ids.js';
 import { splitSectionNumber } from '../../model/section-kinds.js';
 import { flowBlocks } from './blocks.js';
-import { boxNames, type HtmlContext, isFurniture } from './context.js';
+import { namedFor } from './box-names.js';
+import { type HtmlContext, isFurniture } from './context.js';
 import { inlineText } from './inline.js';
 import { hasTextBefore, type RawSection } from './outline.js';
 import { below, textLength } from './subtree.js';
@@ -59,23 +59,7 @@ export function convert(
 /** How many boxes a section can be in, from the one its heading opens, for one's name to say what it is: themes set padding boxes and items between. */
 const MAX_BOXES = 3;
 
-/** Most words at the end of a name that say what a box is. */
-const NAME_WORDS = 6;
-
-/** A class or ID that names an abstract by its last word: `abstract`, `article-details-abstract`. */
-const ABSTRACT_NAME = /(?:^| )abstract$/;
-
-/**
- * A class or ID that names a part of the page's record of the article, not of the article:
- * Open Journal Systems' `item authors`, `item galleys`, and `articlesBySameAuthorList`, its
- * themes' `article-details-license`, LIPIcs' `metadata cite-as`, bepress's
- * `distribution_license`.
- */
-const RECORD_NAME =
-  /(?:^| )(?:authors?|author (?:bios?|details)|by (?:same author|similarity) list|citation|cite|cite as|copyright|doi|galleys|identifiers|keywords|licen[cs]e|record files)$/;
-
-/** Names of a record's parts that name larger things too, so only over text as short as a date or an issue's name. */
-const SHORT_RECORD_NAME = /(?:^| )(?:issue|published)$/;
+/** Longest text of a box named as a record's part by a word that names larger things too: a date or an issue's name. */
 const SHORT_RECORD = 300;
 
 /**
@@ -107,11 +91,11 @@ export function namedBox(raw: RawSection, ctx: HtmlContext): NamedBox | undefine
   let opened = raw.container !== undefined;
   let box = raw.container ?? raw.heading.parentElement;
   for (let depth = 0; box && depth < MAX_BOXES; depth++) {
-    const names = boxNames(box).map((words) => words.slice(-NAME_WORDS).join(' '));
-    if (opened && names.some((name) => ABSTRACT_NAME.test(name))) return { box, kind: 'abstract' };
+    const { abstract, record, shortRecord } = namedFor(box, ctx);
+    if (opened && abstract) return { box, kind: 'abstract' };
     if (
-      (names.some((name) => RECORD_NAME.test(name)) && !holdsMoreThan(raw, box, ctx)) ||
-      (names.some((name) => SHORT_RECORD_NAME.test(name)) && textLength(box, ctx) <= SHORT_RECORD)
+      (record && !holdsMoreThan(raw, box, ctx)) ||
+      (shortRecord && textLength(box, ctx) <= SHORT_RECORD)
     )
       return { box, kind: 'record' };
     opened &&= !hasTextBefore(box, ctx);

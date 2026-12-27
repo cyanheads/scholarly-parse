@@ -9,6 +9,7 @@ import { tagOf } from '../../html/dom.js';
 import type { DiagnosticsCollector } from '../../model/diagnostics.js';
 import type { Footnote } from '../../model/document.js';
 import type { GridBudget } from '../../model/table-grid.js';
+import type { NamedFor } from './box-names.js';
 import type { Below, OwnText, TextFacts } from './subtree.js';
 
 export interface HtmlContext {
@@ -24,9 +25,11 @@ export interface HtmlContext {
   subtrees: SubtreeFacts;
 }
 
-/** Facts about elements' subtrees (`subtree.ts`), filled in as the walks ask for them. */
+/** Facts about elements and their subtrees (`subtree.ts`, `box-names.ts`), filled in as the walks ask for them. */
 export interface SubtreeFacts {
   below: Map<Element, Below>;
+  /** What each element's classes and ID say it is. */
+  names: Map<Element, NamedFor>;
   own: Map<Element, OwnText>;
   /** The text of the elements whose text was read past the cap, by owner. */
   plain: Map<Element, string>;
@@ -37,7 +40,14 @@ export interface SubtreeFacts {
 
 /** Fresh, empty subtree facts for one parse. */
 export function createSubtreeFacts(): SubtreeFacts {
-  return { below: new Map(), own: new Map(), plain: new Map(), tex: new Map(), text: new Map() };
+  return {
+    below: new Map(),
+    names: new Map(),
+    own: new Map(),
+    plain: new Map(),
+    tex: new Map(),
+    text: new Map(),
+  };
 }
 
 const FURNITURE_TAGS: ReadonlySet<string> = new Set([
@@ -144,11 +154,11 @@ export function nameTokens(value: string | null): string[] {
 /** First words of a name for what a region has or lacks, not for what it is: `has_sidebar`, `no-sidebar`. */
 const HAVING: ReadonlySet<string> = new Set(['has', 'no', 'with', 'without']);
 
-/** The word tokens of an element's classes and its ID, those naming what it has or lacks left out. */
-export function boxNames(element: Element): string[][] {
-  return [...element.classList, element.getAttribute('id')]
-    .map(nameTokens)
-    .filter(([first]) => first !== undefined && !HAVING.has(first));
+/** The word tokens of each class or ID in `names`, those for what a region has or lacks left out. */
+export function boxNames(names: Iterable<string | null>): string[][] {
+  return Array.from(names, nameTokens).filter(
+    ([first]) => first !== undefined && !HAVING.has(first),
+  );
 }
 
 /** Words for where a `hide-on-…` class hides an element: a place a reader at a desktop screen is not, or that screen. */
@@ -188,7 +198,7 @@ export function isFurniture(element: Element): boolean {
   if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(element.getAttribute('style') ?? ''))
     return true;
   if (element.classList.contains('hidden')) return true;
-  const tokens = boxNames(element).flat();
+  const tokens = boxNames([...element.classList, element.getAttribute('id')]).flat();
   return (
     tokens.some((token) => FURNITURE_TOKENS.has(token)) ||
     (tokens.includes('hide') && isHidden(element)) ||

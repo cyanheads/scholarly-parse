@@ -360,10 +360,14 @@ function classify(outline: Outline, hasTitleHeading: boolean, ctx: HtmlContext):
   /** Sections still to come that are a top-level reference list or are followed by one. */
   let listsToCome = queue.filter(endsInList).length;
   let seenList = lists.length > 0;
+  /** The only lists so far are ahead of the article's text, so prose is not past its end. */
+  let onlyLeadLists = seenList;
+  let notes = 0;
   for (let at = 0; at < queue.length; at++) {
     const raw = queue[at] as RawSection;
     const title = plainTitle(raw);
-    const afterReferences = seenList && listsToCome === 0;
+    const afterReferences =
+      seenList && listsToCome === 0 && !(onlyLeadLists && holdsProse(allNodes(raw), ctx));
     const besideList = isBoxBeside(raw.container, listBox);
     const listed = isReferenceSection(raw, ctx);
     const outside = listsOutside(raw);
@@ -374,19 +378,24 @@ function classify(outline: Outline, hasTitleHeading: boolean, ctx: HtmlContext):
       filled || (seenBody && !namesAbstractAlone(raw, ctx)) ? undefined : abstractKind(raw, ctx);
     // With an abstract heading on the page, headings ahead of it belong to the byline (author names, article type).
     if (hasAbstractHeading && !seenAbstract && !abstract) continue;
-    if (listed) {
+    if (listed || outside.length > 0) {
       seenList = true;
+      onlyLeadLists = false;
+    }
+    if (listed) {
       listBox = raw.container ?? raw.lists[0];
       append(lists, referenceLists(raw, ctx));
       continue;
     }
-    if (outside.length > 0) {
-      seenList = true;
-      listBox = outside.at(-1);
-    }
-    // SciELO sets the article's notes after its list, each under a heading that is its number.
-    if (afterReferences && /^\d{1,3}$/.test(title)) {
-      const text = collapseInline(inlineMarkdown(raw.nodes, ctx));
+    if (outside.length > 0) listBox = outside.at(-1);
+    // SciELO sets the article's notes after its list, each under a heading that is its number. A count of views is not the next one.
+    if (afterReferences && !filled && title === String(notes + 1)) {
+      notes++;
+      const text = collapseInline(
+        allNodes(raw)
+          .map((node) => inlineMarkdown([node], ctx))
+          .join(' '),
+      );
       if (text) ctx.footnotes.push({ label: title, text });
       continue;
     }
@@ -436,15 +445,13 @@ function classify(outline: Outline, hasTitleHeading: boolean, ctx: HtmlContext):
 
 /**
  * True when the page has an abstract heading, with only the byline's headings ahead of it.
- * `Summary` or `Key points` past a section of prose heads the article's end instead.
+ * One past a section of prose heads the article's end instead: a `Summary`, or a translation.
  */
 function opensWithAbstract(sections: RawSection[], ctx: HtmlContext): boolean {
   const at = sections.findIndex((raw) => !furniture(raw, ctx) && abstractKind(raw, ctx));
-  const first = sections[at];
-  if (!first) return false;
   return (
-    namesAbstractAlone(first, ctx) ||
-    !sections.slice(0, at).some((raw) => holdsProse(raw.nodes, ctx))
+    at !== -1 &&
+    !sections.slice(0, at).some((raw) => !furniture(raw, ctx) && holdsProse(raw.nodes, ctx))
   );
 }
 

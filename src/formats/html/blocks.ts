@@ -538,8 +538,13 @@ function figureBlock(
     !CAPTION_LABEL.test(rawAlt)
       ? rawAlt
       : undefined;
+  // An ID around the figure can be its own (`<div id="F1"><figure>`), but not one on or around the figure it is a panel of.
+  const around = image?.closest('[id]');
+  const outer = container.parentElement?.closest('figure') ?? null;
   const id =
-    container.getAttribute('id') ?? image?.closest('[id]')?.getAttribute('id') ?? undefined;
+    container.getAttribute('id') ??
+    (around?.contains(outer) ? undefined : around?.getAttribute('id')) ??
+    undefined;
   return {
     type: 'figure',
     ...(id && { id }),
