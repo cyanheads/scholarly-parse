@@ -5,7 +5,7 @@
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/Version-0.2.4-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![npm](https://img.shields.io/npm/v/scholarly-parse?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/scholarly-parse) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.0.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Node](https://img.shields.io/badge/Node-%E2%89%A522-339933.svg?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Version](https://img.shields.io/badge/Version-0.2.4-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![npm](https://img.shields.io/npm/v/scholarly-parse?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/scholarly-parse) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Node](https://img.shields.io/badge/Node-%E2%89%A522-339933.svg?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
 </div>
 
@@ -28,7 +28,7 @@ The JATS and TEI parsers need nothing more. The others load an optional peer on 
 | Format | Also install |
 |:---|:---|
 | `scholarly-parse/latexml`, `scholarly-parse/html` | `linkedom` |
-| `scholarly-parse/pdf` | `unpdf` (1.8 or later; unpdf 2 needs Node ≥24, so on Node 22 install `unpdf@1`) |
+| `scholarly-parse/pdf` | `unpdf` (1.8 or later; unpdf 2 and later need Node ≥24, so on Node 22 install `unpdf@1`) |
 
 Runs on Bun, Node ≥22, and Cloudflare Workers. Before each release, the packed package is installed and run on all three (Workers through `workerd`). ESM only.
 
@@ -64,11 +64,27 @@ for (const { path, chars, markdown } of toSections(document)) {
 }
 ```
 
+A figure is a link in the Markdown (`![Figure 1](https://…)`), and a model given a link sees an address, not the figure. `inlineImages` splits the Markdown into text and pictures, each picture right after its link. It doesn't fetch: you pass a function that loads one image, so the hosts, limits, and caching stay yours.
+
+```ts
+import { inlineImages } from 'scholarly-parse';
+
+const parts = await inlineImages(toMarkdown(document), async ({ url }) => {
+  // The address comes from the paper, so check it before requesting it.
+  if (new URL(url).host !== 'www.biorxiv.org') return undefined;
+  const response = await fetch(url, { redirect: 'error' });
+  return response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined;
+});
+// [{ type: 'text', text }, { type: 'image', data, mimeType, alt: 'Figure 1', url }, { type: 'text', text }, …]
+```
+
+The parts carry the fields of MCP `text` and `image` content blocks, with `data` in base64. An image stays only a link when the loader returns `undefined` or a file that isn't a PNG, JPEG, GIF, or WebP. To page a long paper, pass the whole Markdown with `{ offset, limit }` rather than a slice of it.
+
 ## API
 
 | Import | Exports |
 |:---|:---|
-| `scholarly-parse` | `detect`, `parse`, `toMarkdown`, `toText`, `toSections`, and the model types |
+| `scholarly-parse` | `detect`, `parse`, `toMarkdown`, `toText`, `toSections`, `inlineImages`, and the model types |
 | `scholarly-parse/jats` | `parseJats`, `jatsInlineToMarkdown` |
 | `scholarly-parse/tei` | `parseTei` |
 | `scholarly-parse/latexml` | `parseLatexml` |
@@ -100,7 +116,7 @@ A `ScholarlyDocument` holds `metadata` (title, authors, venue, identifiers, lice
 | `src/model/` | The document model and the `ParseResult` type |
 | `src/formats/` | One parser per format |
 | `src/detect.ts`, `src/parse.ts` | Format detection, and `parse` for any format |
-| `src/render/` | Markdown, plain text, section list |
+| `src/render/` | Markdown, plain text, section list, inline images |
 | `src/html/`, `src/xml/` | The shared DOM and XML readers, HTML tables, MathML to TeX |
 | `corpus/` | Openly licensed real documents the parsers are tested against |
 | `tests/` | Unit tests and the corpus suite |

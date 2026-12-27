@@ -43,7 +43,7 @@ Bytes or text in → a format parser → `ScholarlyDocument` → a renderer. Not
 | `src/formats/<format>/` | One parser per format; each `index.ts` is that subpath's public surface (`scholarly-parse/jats`, …) |
 | `src/detect.ts`, `src/parse.ts` | Format detection from a payload's opening bytes; `parse`, which runs the detected format's parser |
 | `src/html/` | Shared HTML helpers: the `linkedom` DOM, table grids, challenge-page detection |
-| `src/render/` | Markdown, plain text, flat section list |
+| `src/render/` | Markdown, plain text, flat section list, and `inlineImages`, which places pictures the caller loads |
 | `src/xml/` | Shared `fast-xml-parser` configuration and ordered-tree helpers |
 | `corpus/<format>/<id>/` | Fixture documents with `meta.json`, `expect.json`, `expected.md` |
 | `tests/corpus/` | The corpus runner, invariants, and the `features` vocabulary |
@@ -102,8 +102,9 @@ Bytes or text in → a format parser → `ScholarlyDocument` → a renderer. Not
 
 ## Related repos
 
-- `cyanheads/open-access-papers-mcp-server` — planned first consumer (resolve a paper reference, fetch its open copy, parse it here)
-- `cyanheads/pubmed-mcp-server`, `cyanheads/arxiv-mcp-server`, `cyanheads/biorxiv-mcp-server` — later consumers; their closed parsing issues seed the regression fixtures
+- `cyanheads/biorxiv-mcp-server` — first consumer: reads JATS here since its 0.6.2, with HTML and PDF to follow; its closed parsing issues seed regression fixtures
+- `cyanheads/open-access-papers-mcp-server` — planned consumer (resolve a paper reference, fetch its open copy, parse it here)
+- `cyanheads/pubmed-mcp-server`, `cyanheads/arxiv-mcp-server` — later consumers; their closed parsing issues seed the regression fixtures
 - `cyanheads/mcp-ts-core` — [#558](https://github.com/cyanheads/mcp-ts-core/issues/558) pages a long document for an MCP tool from this package's `toSections()` output
 
 ## Publishing

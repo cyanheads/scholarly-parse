@@ -2,11 +2,12 @@
  * @fileoverview The packed-package smoke, shared by the Node, Bun, and workerd entries.
  * Imports the package root and every subpath by name, then parses each fixture through
  * its format's subpath and through `parse()` and compares both renders with the
- * fixture's `expected.md`. `scripts/test-package.ts` copies this directory into a temp
- * app with the tarball installed, so every import resolves to the installed copy.
+ * fixture's `expected.md`, and puts one picture inline. `scripts/test-package.ts` copies
+ * this directory into a temp app with the tarball installed, so every import resolves to
+ * the installed copy.
  * @module scripts/test-package/smoke
  */
-import { parse, toMarkdown } from 'scholarly-parse';
+import { inlineImages, parse, toMarkdown } from 'scholarly-parse';
 import { parseHtml } from 'scholarly-parse/html';
 import { parseJats } from 'scholarly-parse/jats';
 import { parseLatexml } from 'scholarly-parse/latexml';
@@ -31,9 +32,9 @@ const PARSERS = {
  */
 
 /**
- * Parse every fixture both ways.
+ * Parse every fixture both ways, and put a picture inline.
  * @param {Fixture[]} fixtures
- * @returns {Promise<{ lines: string[], ok: boolean }>} One line per fixture; `ok` when all match
+ * @returns {Promise<{ lines: string[], ok: boolean }>} One line per check; `ok` when all match
  */
 export async function smoke(fixtures) {
   const lines = [];
@@ -46,7 +47,20 @@ export async function smoke(fixtures) {
     ok &&= viaSubpath === 'match' && viaParse === 'match';
     lines.push(`${name}: subpath ${viaSubpath}, parse() ${viaParse}`);
   }
+  const images = await inlinesAnImage();
+  ok &&= images;
+  lines.push(`inlineImages: ${images ? 'match' : 'MISMATCH'}`);
   return { lines, ok };
+}
+
+/** Whether a picture comes back base64-encoded after its link; the encoder is the runtime's own. */
+async function inlinesAnImage() {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const parts = await inlineImages('![Figure 1](https://a.co/1.png)\n', () =>
+    Uint8Array.from(signature),
+  );
+  const outline = parts.map((part) => (part.type === 'text' ? part.text : part.data));
+  return outline.join('|') === '![Figure 1](https://a.co/1.png)|iVBORw0KGgo=|\n';
 }
 
 /** `match`, or how a parse result departs from the expected Markdown. */
