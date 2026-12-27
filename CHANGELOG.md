@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.4.0](changelog/0.4.x/0.4.0.md) — 2026-12-27
+
+parsePdf gives figures the pictures embedded in the file, loaded by the new pdfImageLoader, and reads abstracts, introductions, references, tables, captions, and nested headings it used to drop or misplace.
+
 ## [0.3.0](changelog/0.3.x/0.3.0.md) — 2026-12-26
 
 inlineImages splits rendered Markdown into text and pictures, images with a web address are written as Markdown images, and parseHtml reads every reference section and keeps the sections set beside it.

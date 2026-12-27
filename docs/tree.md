@@ -1,6 +1,6 @@
 # scholarly-parse - Directory Structure
 
-Generated on: 2026-12-27 03:36:16
+Generated on: 2026-12-27 13:36:50
 
 ```text
 scholarly-parse/
@@ -23,6 +23,7 @@ scholarly-parse/
 │   ├── 0.1.x/
 │   ├── 0.2.x/
 │   ├── 0.3.x/
+│   ├── 0.4.x/
 │   └── template.md
 ├── corpus/
 │   ├── html/
@@ -86,13 +87,16 @@ scholarly-parse/
 ├── src/
 │   ├── formats/
 │   │   ├── html/
+│   │   │   ├── abstracts.ts
 │   │   │   ├── blocks.ts
 │   │   │   ├── context.ts
 │   │   │   ├── index.ts
 │   │   │   ├── inline.ts
 │   │   │   ├── metadata.ts
+│   │   │   ├── outline.ts
 │   │   │   ├── parse.ts
 │   │   │   ├── references.ts
+│   │   │   ├── sections.ts
 │   │   │   └── subtree.ts
 │   │   ├── jats/
 │   │   │   ├── blocks.ts
@@ -108,23 +112,53 @@ scholarly-parse/
 │   │   ├── latexml/
 │   │   │   ├── blocks.ts
 │   │   │   ├── context.ts
+│   │   │   ├── floats.ts
 │   │   │   ├── index.ts
 │   │   │   ├── inline.ts
 │   │   │   └── parse.ts
 │   │   ├── pdf/
 │   │   │   ├── blocks.ts
+│   │   │   ├── body-type.ts
+│   │   │   ├── captions.ts
+│   │   │   ├── cells.ts
+│   │   │   ├── collect.ts
 │   │   │   ├── context.ts
+│   │   │   ├── figure-images.ts
 │   │   │   ├── float-labels.ts
+│   │   │   ├── font-face.ts
+│   │   │   ├── footnotes.ts
 │   │   │   ├── form-text.ts
+│   │   │   ├── front-matter.ts
+│   │   │   ├── image-loader.ts
 │   │   │   ├── index.ts
 │   │   │   ├── inline.ts
+│   │   │   ├── large-glyphs.ts
 │   │   │   ├── layout.ts
 │   │   │   ├── letter-spacing.ts
+│   │   │   ├── line-breaks.ts
 │   │   │   ├── lines.ts
 │   │   │   ├── load.ts
+│   │   │   ├── operators.ts
+│   │   │   ├── page-columns.ts
+│   │   │   ├── page-images.ts
+│   │   │   ├── painted-cells.ts
 │   │   │   ├── parse.ts
+│   │   │   ├── picture-pixels.ts
+│   │   │   ├── png.ts
+│   │   │   ├── read-budgets.ts
+│   │   │   ├── reference-columns.ts
+│   │   │   ├── reference-list.ts
+│   │   │   ├── reference-numbers.ts
+│   │   │   ├── reference-text.ts
 │   │   │   ├── references.ts
-│   │   │   └── structure.ts
+│   │   │   ├── row-starts.ts
+│   │   │   ├── run-in-labels.ts
+│   │   │   ├── section-names.ts
+│   │   │   ├── section-tree.ts
+│   │   │   ├── structure.ts
+│   │   │   ├── tables.ts
+│   │   │   ├── turn.ts
+│   │   │   └── wrapped-headings.ts
 │   │   └── tei/
 │   │       ├── index.ts
 │   │       ├── inline.ts
@@ -144,6 +178,7 @@ scholarly-parse/
 │   │   ├── index.ts
 │   │   ├── input.ts
 │   │   ├── limits.ts
+│   │   ├── lists.ts
 │   │   ├── result.ts
 │   │   ├── section-ids.ts
 │   │   ├── section-kinds.ts
@@ -160,6 +195,7 @@ scholarly-parse/
 │   │   ├── read-inline.ts
 │   │   ├── scan.ts
 │   │   ├── sections.ts
+│   │   ├── table-cell.ts
 │   │   └── text.ts
 │   ├── xml/
 │   │   ├── mathml.ts
@@ -194,15 +230,28 @@ scholarly-parse/
 │   │   │   ├── latexml.test.ts
 │   │   │   └── nesting.test.ts
 │   │   ├── pdf/
+│   │   │   ├── blocks.test.ts
 │   │   │   ├── budgets.test.ts
 │   │   │   ├── build-pdf.ts
+│   │   │   ├── build-run.ts
+│   │   │   ├── captions.test.ts
 │   │   │   ├── doi.test.ts
+│   │   │   ├── figure-images.test.ts
+│   │   │   ├── font-face.test.ts
 │   │   │   ├── form-text.test.ts
+│   │   │   ├── image-loader.test.ts
+│   │   │   ├── inline.test.ts
 │   │   │   ├── layout.test.ts
 │   │   │   ├── letter-spacing.test.ts
+│   │   │   ├── page-columns.test.ts
+│   │   │   ├── page-graphics.test.ts
 │   │   │   ├── pdf.test.ts
+│   │   │   ├── png.test.ts
+│   │   │   ├── read-png.ts
 │   │   │   ├── references.test.ts
-│   │   │   └── tables.test.ts
+│   │   │   ├── structure.test.ts
+│   │   │   ├── tables.test.ts
+│   │   │   └── turn.test.ts
 │   │   └── tei/
 │   │       └── tei.test.ts
 │   ├── model/
@@ -216,7 +265,8 @@ scholarly-parse/
 │   │   ├── escape.test.ts
 │   │   ├── images.test.ts
 │   │   ├── inline.test.ts
-│   │   └── markdown.test.ts
+│   │   ├── markdown.test.ts
+│   │   └── table-cell.test.ts
 │   ├── xml/
 │   │   ├── mathml.test.ts
 │   │   ├── ordered.test.ts

@@ -5,7 +5,7 @@
 
 <div align="center">
 
-[![Version](https://img.shields.io/badge/Version-0.3.0-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![npm](https://img.shields.io/npm/v/scholarly-parse?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/scholarly-parse) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Node](https://img.shields.io/badge/Node-%E2%89%A522-339933.svg?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Version](https://img.shields.io/badge/Version-0.4.0-blue.svg?style=flat-square)](./CHANGELOG.md) [![License](https://img.shields.io/badge/License-Apache%202.0-orange.svg?style=flat-square)](./LICENSE) [![npm](https://img.shields.io/npm/v/scholarly-parse?style=flat-square&logo=npm&logoColor=white)](https://www.npmjs.com/package/scholarly-parse) [![TypeScript](https://img.shields.io/badge/TypeScript-^7.1.2-3178C6.svg?style=flat-square)](https://www.typescriptlang.org/) [![Node](https://img.shields.io/badge/Node-%E2%89%A522-339933.svg?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
 </div>
 
@@ -80,6 +80,19 @@ const parts = await inlineImages(toMarkdown(document), async ({ url }) => {
 
 The parts carry the fields of MCP `text` and `image` content blocks, with `data` in base64. An image stays only a link when the loader returns `undefined` or a file that isn't a PNG, JPEG, GIF, or WebP. To page a long paper, pass the whole Markdown with `{ offset, limit }` rather than a slice of it.
 
+A PDF holds its own pictures. Give `parsePdf` a `baseUrl` and each figure whose picture can be read back whole links to its place in the file; `pdfImageLoader` then loads those pictures from the same bytes, as PNG. A figure drawn as vector paths keeps its caption without a link.
+
+```ts
+import { inlineImages, toMarkdown } from 'scholarly-parse';
+import { parsePdf, pdfImageLoader } from 'scholarly-parse/pdf';
+
+const result = await parsePdf(bytes, { baseUrl: pdfUrl });
+if (result.ok) {
+  // ![Figure 2](https://…/paper.pdf#page=3&image=6)
+  const parts = await inlineImages(toMarkdown(result.document), pdfImageLoader(bytes));
+}
+```
+
 ## API
 
 | Import | Exports |
@@ -89,9 +102,9 @@ The parts carry the fields of MCP `text` and `image` content blocks, with `data`
 | `scholarly-parse/tei` | `parseTei` |
 | `scholarly-parse/latexml` | `parseLatexml` |
 | `scholarly-parse/html` | `parseHtml` |
-| `scholarly-parse/pdf` | `parsePdf` |
+| `scholarly-parse/pdf` | `parsePdf`, `pdfImageLoader` |
 
-Every parser returns `{ ok: true, document }` or `{ ok: false, error: { reason, message } }`, where `reason` is `malformed`, `wrong-format`, `empty`, `blocked`, or `too-large`. Each takes a `maxInputBytes` budget; `parseLatexml` and `parseHtml` take the page's `baseUrl` to resolve links (for arXiv, `https://arxiv.org/html/<id>` without a trailing slash, the only form its image paths resolve against), and `parsePdf` reading budgets counted across the document: `maxPages` (default 300), `maxTextItems` (500,000), `maxTextChars` (4,000,000), and `maxOperators` (10,000,000). A PDF that reaches one parses as far as it was read, with a `truncated-input` warning. `parseJats` and `parseTei` are synchronous; the rest are async.
+Every parser returns `{ ok: true, document }` or `{ ok: false, error: { reason, message } }`, where `reason` is `malformed`, `wrong-format`, `empty`, `blocked`, or `too-large`. Each takes a `maxInputBytes` budget; `parseLatexml` and `parseHtml` take the page's `baseUrl` to resolve links (for arXiv, `https://arxiv.org/html/<id>` without a trailing slash, the only form its image paths resolve against), and `parsePdf` takes one to address figures inside the file. `parsePdf` also takes reading budgets counted across the document: `maxPages` (default 300), `maxTextItems` (500,000), `maxTextChars` (4,000,000), and `maxOperators` (10,000,000). A PDF that reaches one parses as far as it was read, with a `truncated-input` warning. `parseJats` and `parseTei` are synchronous; the rest are async.
 
 `parsePdf` and `parse` also take a `signal`: once it is aborted (`AbortSignal.timeout(ms)`, a request's cancellation), reading stops at the next page boundary and keeps what was read, warned `truncated-input`. pdf.js reads a page without yielding, so for a hard time or memory bound on untrusted PDFs, run `parsePdf` in a worker or process you can terminate.
 
