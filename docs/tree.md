@@ -1,6 +1,6 @@
 # scholarly-parse - Directory Structure
 
-Generated on: 2026-11-30 22:04:09
+Generated on: 2026-12-27 03:36:16
 
 ```text
 scholarly-parse/
@@ -22,6 +22,7 @@ scholarly-parse/
 ├── changelog/
 │   ├── 0.1.x/
 │   ├── 0.2.x/
+│   ├── 0.3.x/
 │   └── template.md
 ├── corpus/
 │   ├── html/
@@ -151,8 +152,10 @@ scholarly-parse/
 │   ├── render/
 │   │   ├── bare-url.ts
 │   │   ├── escape.ts
+│   │   ├── images.ts
 │   │   ├── index.ts
 │   │   ├── inline.ts
+│   │   ├── lines.ts
 │   │   ├── markdown.ts
 │   │   ├── read-inline.ts
 │   │   ├── scan.ts
@@ -211,6 +214,7 @@ scholarly-parse/
 │   │   └── table-grid.test.ts
 │   ├── render/
 │   │   ├── escape.test.ts
+│   │   ├── images.test.ts
 │   │   ├── inline.test.ts
 │   │   └── markdown.test.ts
 │   ├── xml/
