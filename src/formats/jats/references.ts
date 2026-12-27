@@ -79,21 +79,92 @@ export function extractReferences(root: XmlNode): Reference[] {
 }
 
 /**
- * One `<ref>`. The readable `<mixed-citation>` is preferred for the text, descending into
- * `<citation-alternatives>` when the forms sit there (#66); the structured
- * `<element-citation>` supplies fields when present, and inside `<citation-alternatives>`,
- * which says both forms cite one work, the `<mixed-citation>` the identifiers it leaves
+ * One thing a `<ref>` holds: a work it cites, as readable text (`mixed`), as structured
+ * fields (`element`), or as both, or a `<note>`.
+ */
+interface ReferencePart {
+  element?: XmlNode | undefined;
+  mixed?: XmlNode | undefined;
+  note?: XmlNode;
+}
+
+/**
+ * The parts of a `<ref>`, in order. Chemistry journals cite several works under one number,
+ * as `(a)`, `(b)`, …. Two forms of one work are one part: those in a
+ * `<citation-alternatives>` (#66), and two side by side that {@link citesOneWork}.
+ */
+function referenceParts(ref: XmlNode): ReferencePart[] {
+  const parts: ReferencePart[] = [];
+  for (const child of childrenOf(ref)) {
+    switch (tagNameOf(child)) {
+      case 'citation-alternatives':
+        parts.push({
+          element: findOne(child, 'element-citation') ?? findOne(child, 'nlm-citation'),
+          mixed: findOne(child, 'mixed-citation'),
+        });
+        break;
+      case 'element-citation':
+      case 'nlm-citation':
+        addForm(parts, 'element', child);
+        break;
+      case 'mixed-citation':
+        addForm(parts, 'mixed', child);
+        break;
+      case 'note':
+        parts.push({ note: child });
+    }
+  }
+  return parts;
+}
+
+/** Add a citation as the other form of the work before it when it is one, else as a work of its own. */
+function addForm(parts: ReferencePart[], form: 'element' | 'mixed', citation: XmlNode): void {
+  const previous = parts.at(-1);
+  if (previous && !previous[form] && citesOneWork({ ...previous, [form]: citation }))
+    previous[form] = citation;
+  else parts.push({ [form]: citation });
+}
+
+/** What tells one work from another: a citation's text prints each of these its fields give. */
+const TELLING_FIELDS = ['surname', 'article-title', 'year', 'fpage'] as const;
+
+/**
+ * The words of `text`, however it is punctuated, cased, or accented. Accents come off one
+ * character at a time, which keeps the work linear in the text.
+ */
+function wordsOf(text: string): string[] {
+  const bare = text.replace(/\P{ASCII}/gu, (char) => char.normalize('NFD').replace(/\p{M}/gu, ''));
+  return bare.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/**
+ * True when a part's text prints every word of its fields' first surname, title, year, and
+ * first page. Held to words rather than a substring, the check reads each form once.
+ */
+function citesOneWork({ element, mixed }: ReferencePart): boolean {
+  if (!element || !mixed) return false;
+  const told = TELLING_FIELDS.flatMap((tag) => wordsOf(text(findAllDescendants(element, tag)[0])));
+  const printed = new Set(wordsOf(citationMarkdown(mixed)));
+  return told.length > 0 && told.every((word) => printed.has(word));
+}
+
+/**
+ * One `<ref>`: the text of its {@link referenceParts}, each as printed, else laid out from
+ * its fields. A `Reference` has room for one work's fields, so they are the first work's
+ * alone: a DOI taken from a later one would sit beside another work's title. The structured
+ * form supplies them when there is one, and the printed form the identifiers it leaves
  * empty (#80).
  */
 function parseReference(ref: XmlNode): Reference | undefined {
-  const alternatives = findOne(ref, 'citation-alternatives');
-  const container = alternatives ?? ref;
-  const mixed = findOne(container, 'mixed-citation');
-  const element = findOne(container, 'element-citation') ?? findOne(container, 'nlm-citation');
-  const citation = citationMarkdown(mixed ?? element);
+  const parts = referenceParts(ref);
+  const citation = parts
+    .map(({ element, mixed, note }) => citationMarkdown(mixed ?? note) || citationMarkdown(element))
+    .filter(Boolean)
+    .join(' ');
   if (!citation) return;
 
-  const fields = element ? citationFields(element, alternatives && mixed) : citationFields(mixed);
+  const { element, mixed } = parts.find((part) => !part.note) ?? {};
+  const fields = element ? citationFields(element, mixed) : citationFields(mixed);
   const id = attrOf(ref, 'id');
   // `[12]` and `12.` are both printed forms of the label `12`.
   const label =
@@ -108,17 +179,20 @@ function parseReference(ref: XmlNode): Reference | undefined {
   };
 }
 
+/** Citations deposited as fields, with no punctuation between them. */
+const FIELDED_TAGS: ReadonlySet<string> = new Set(['element-citation', 'nlm-citation']);
+
 /**
- * A citation element — `<mixed-citation>`, `<element-citation>`, `<nlm-citation>` — as
- * inline Markdown: its text escaped, its formulas inline math. Empty when it has no text.
+ * A citation element — `<mixed-citation>`, `<element-citation>`, `<nlm-citation>` — or a
+ * reference list's `<note>` as inline Markdown: its text escaped, its formulas inline math.
+ * Empty when it has no text.
  */
 export function citationMarkdown(node: XmlNode | undefined): string {
   if (!node) return '';
   const formulas: string[] = [];
-  const plain =
-    tagNameOf(node) === 'mixed-citation'
-      ? renderMixedCitation(node, formulas)
-      : renderElementCitation(node, formulas);
+  const plain = FIELDED_TAGS.has(tagNameOf(node) ?? '')
+    ? renderElementCitation(node, formulas)
+    : renderMixedCitation(node, formulas);
   return joinInlineSeams(restoreFormulas(escapeInline(plain), formulas));
 }
 
@@ -340,6 +414,7 @@ function isLatinScript(text: string): boolean {
 
 /** Element-citation fields placed by `renderElementCitation`; any other field follows them in source order. */
 const PLACED_FIELDS: ReadonlySet<string> = new Set([
+  'label',
   'person-group',
   'name',
   'string-name',
@@ -387,7 +462,8 @@ function endsWithUrl(text: string): boolean {
  * runs every field together (`DomanJ.L.…Cell18618…`), so the fields are laid out in the
  * order and punctuation PMC prints citations with, whatever order the source lists them
  * in: `Authors. Title. In: Editors, editors. Source. Edition. Place: Publisher; 2023;186(18):3983–4002.`
- * Other fields follow as written, then the identifiers, labeled and each shown once.
+ * A label of its own (`(a)`, for one of several works under a number) leads, other fields
+ * follow as written, then the identifiers, labeled and each shown once.
  * A citation with text of its own between the fields is read as written. (#69)
  */
 function renderElementCitation(node: XmlNode, formulas: string[]): string {
@@ -453,7 +529,7 @@ function renderElementCitation(node: XmlNode, formulas: string[]): string {
     const label = PUB_ID_LABELS.get(type);
     parts.push(label ? `${label} ${id}` : id);
   }
-  return parts.join(' ');
+  return [field('label'), ...parts].filter(Boolean).join(' ');
 }
 
 /** Wrappers publishers put around a whole citation (Europe PMC's `citation-string`), read with the same spacing rules. */
@@ -644,7 +720,8 @@ function renderMixedCitation(node: XmlNode, formulas: string[]): string {
     rendered.push(labeled && !before ? ' ' : before);
     const shown = part.trimEnd();
     rendered.push(shown);
-    gap = part.slice(shown.length);
+    // A label can touch the text it labels: `<label>2</label>Doe J.`
+    gap = tag === 'label' ? ' ' : part.slice(shown.length);
     previous = child;
   }
   rendered.push(gap);

@@ -524,14 +524,21 @@ describe('identifiers in citation-alternatives (#80)', () => {
     });
   });
 
-  it('fills nothing from a mixed-citation beside an element-citation outside the wrapper', () => {
-    // Two forms in one `<ref>` may cite two works; only `<citation-alternatives>` says they are one.
-    const [reference] = referencesOf(
-      `<ref-list><ref id="r1"><element-citation>${element}</element-citation>` +
-        '<mixed-citation>Roe. Q. <pub-id pub-id-type="doi">10.1000/xyz</pub-id></mixed-citation></ref></ref-list>',
-    );
-    expect(reference).toMatchObject({ title: 'P' });
-    expect(reference?.doi).toBeUndefined();
+  it('fills nothing from a mixed-citation that cites another work, outside the wrapper', () => {
+    expect(
+      referencesOf(
+        `<ref-list><ref id="r1"><element-citation>${element}</element-citation>` +
+          '<mixed-citation>Roe. Q. <pub-id pub-id-type="doi">10.1000/xyz</pub-id></mixed-citation></ref></ref-list>',
+      ),
+    ).toEqual([
+      {
+        id: 'r1',
+        text: 'Doe. P. 2021. Roe. Q. DOI 10.1000/xyz',
+        authors: ['Doe'],
+        title: 'P',
+        year: '2021',
+      },
+    ]);
   });
 
   it('reads a reference with one form as before', () => {
@@ -541,6 +548,161 @@ describe('identifiers in citation-alternatives (#80)', () => {
           '</citation-alternatives></ref></ref-list>',
       ),
     ).toEqual([{ id: 'r1', text: 'Doe. P. 2021.', authors: ['Doe'], title: 'P', year: '2021' }]);
+  });
+});
+
+describe('a reference that cites several works', () => {
+  const referenceOf = (content: string) =>
+    referencesOf(`<ref-list><ref id="cit1">${content}</ref></ref-list>`);
+  /** A lettered part as RSC deposits one, its label inside the citation. */
+  const part = (letter: string, surname: string, fields: string) =>
+    `<element-citation id="cit1${letter}"><label> (${letter}) </label><person-group person-group-type="author">` +
+    `<name><surname>${surname}</surname><given-names>J.</given-names></name></person-group>${fields}</element-citation>`;
+  const article = (source: string, year: string, volume: string, fpage: string, doi = '') =>
+    `<source>${source}</source><year>${year}</year><volume>${volume}</volume><fpage>${fpage}</fpage>${
+      doi && `<pub-id pub-id-type="doi">${doi}</pub-id>`
+    }`;
+
+  it('keeps every lettered citation in the text, in order, and one reference', () => {
+    // PMC9058008, reference 1.
+    expect(
+      referenceOf(
+        part('a', 'Kankanala', article('J. Med. Chem.', '2016', '59', '2734', '10.1021/A')) +
+          part('b', 'Vernekar', article('J. Med. Chem.', '2015', '58', '651', '10.1021/b')) +
+          part('c', 'Tang', article('Antiviral Res.', '2017', '9', '12')),
+      ),
+    ).toEqual([
+      {
+        id: 'cit1',
+        text:
+          '(a) Kankanala J. J. Med. Chem. 2016;59:2734. DOI 10.1021/A ' +
+          '(b) Vernekar J. J. Med. Chem. 2015;58:651. DOI 10.1021/b ' +
+          '(c) Tang J. Antiviral Res. 2017;9:12.',
+        authors: ['Kankanala J.'],
+        source: 'J. Med. Chem.',
+        year: '2016',
+        doi: '10.1021/a',
+      },
+    ]);
+  });
+
+  it('keeps a mixed-citation and an element-citation that cite two works, in either order', () => {
+    // PMC9058008, references 5 and 4: a book or patent beside a journal article.
+    const book =
+      '<mixed-citation>\n<label> (a) </label>\n<source>Chiral Amine Synthesis</source>, Wiley, <year>2010</year></mixed-citation>';
+    const paper = part('b', 'Park', article('Angew. Chem.', '2017', '56', '9247', '10.1002/x'));
+    expect(referenceOf(book + paper)).toEqual([
+      {
+        id: 'cit1',
+        text: '(a) Chiral Amine Synthesis, Wiley, 2010 (b) Park J. Angew. Chem. 2017;56:9247. DOI 10.1002/x',
+        source: 'Chiral Amine Synthesis',
+        year: '2010',
+      },
+    ]);
+    expect(referenceOf(paper + book)[0]).toMatchObject({
+      text: '(b) Park J. Angew. Chem. 2017;56:9247. DOI 10.1002/x (a) Chiral Amine Synthesis, Wiley, 2010',
+      doi: '10.1002/x',
+      year: '2017',
+    });
+  });
+
+  it('takes every field from the first work, and none it lacks from a later one', () => {
+    // PMC8564448, reference 1: Wiley writes the letters into the text.
+    expect(
+      referenceOf(
+        '<label>1</label><mixed-citation>a) <string-name><given-names>S. O.</given-names> <surname>Kasap</surname></string-name>, ' +
+          '<source>Proc. IEEE</source> <year>2002</year>, 90, 591;</mixed-citation>' +
+          '<mixed-citation>b) <string-name><given-names>H.</given-names> <surname>Wei</surname></string-name>, ' +
+          '<article-title>Halides</article-title>, <source>Nat. Commun.</source> <year>2019</year>, 10, 1066.' +
+          '<pub-id pub-id-type="doi">10.1038/y</pub-id><pub-id pub-id-type="pmid">30842411</pub-id></mixed-citation>',
+      ),
+    ).toEqual([
+      {
+        id: 'cit1',
+        label: '1',
+        text:
+          'a) S. O. Kasap, Proc. IEEE 2002, 90, 591; ' +
+          'b) H. Wei, Halides, Nat. Commun. 2019, 10, 1066. DOI 10.1038/y PMID 30842411',
+        source: 'Proc. IEEE',
+        year: '2002',
+      },
+    ]);
+  });
+
+  it('reads one work once when a ref holds it in both forms side by side', () => {
+    // PMC6542772 deposits 47 references as an element-citation beside its printed form, which
+    // punctuates a title its own way and leaves out an accent (`Hernandez`).
+    const element =
+      '<element-citation><person-group><name><surname>Hern&#xE1;ndez</surname><given-names>J.A.</given-names></name></person-group>' +
+      '<article-title>Ascorbate &#x2013; content of <italic>wheat</italic> leaves</article-title>' +
+      '<source>Plant Cell Environ.</source><volume>28</volume><year>2005</year><fpage>1073</fpage></element-citation>';
+    const mixed =
+      '<mixed-citation>Hernandez, J.A. (2005). Ascorbate-content of wheat leaves. Plant Cell Environ. 28, 1073-1081.' +
+      '<pub-id pub-id-type="pmid">8433969</pub-id></mixed-citation>';
+    const wheat = {
+      id: 'cit1',
+      text: 'Hernandez, J.A. (2005). Ascorbate-content of wheat leaves. Plant Cell Environ. 28, 1073-1081. PMID 8433969',
+      authors: ['Hernández J.A.'],
+      title: 'Ascorbate – content of wheat leaves',
+      source: 'Plant Cell Environ.',
+      year: '2005',
+      pmid: '8433969',
+    };
+    expect(referenceOf(element + mixed)).toEqual([wheat]);
+    expect(referenceOf(mixed + element)).toEqual([wheat]);
+  });
+
+  it('reads each citation-alternatives as one work', () => {
+    const alternatives = (surname: string, doi: string) =>
+      `<citation-alternatives><element-citation><name><surname>${surname}</surname></name><year>2020</year>` +
+      `<pub-id pub-id-type="doi">${doi}</pub-id></element-citation>` +
+      `<mixed-citation>${surname}. Printed. 2020.</mixed-citation></citation-alternatives>`;
+    expect(
+      referenceOf(alternatives('Doe', '10.1000/a') + alternatives('Roe', '10.1000/b')),
+    ).toEqual([
+      {
+        id: 'cit1',
+        text: 'Doe. Printed. 2020. Roe. Printed. 2020.',
+        year: '2020',
+        doi: '10.1000/a',
+      },
+    ]);
+  });
+
+  it('keeps a note, alone or beside citations, and takes no field from it', () => {
+    // PMC9058008, reference 14.
+    const note =
+      '<note><p>CCDC <uri>2009628</uri> (6i) contains the crystallographic data, <uri>https://example.org/ccdc</uri></p></note>';
+    const text = 'CCDC 2009628 (6i) contains the crystallographic data, https://example.org/ccdc';
+    expect(referenceOf(note)).toEqual([{ id: 'cit1', text }]);
+    expect(referenceOf(note + part('b', 'Tang', article('Nature', '2017', '9', '12')))).toEqual([
+      {
+        id: 'cit1',
+        text: `${text} (b) Tang J. Nature. 2017;9:12.`,
+        authors: ['Tang J.'],
+        source: 'Nature',
+        year: '2017',
+      },
+    ]);
+  });
+
+  it('spaces a label from the text set straight after it', () => {
+    expect(mixedCitation('<label>2</label>Doe J. Nature 2020.')).toBe('2 Doe J. Nature 2020.');
+  });
+
+  it('reads a reference in time linear in its citations and in the length of two that touch', async () => {
+    const lettered = (n: number) => part('a', 'Tang', '<year>2017</year>').repeat(n);
+    await expectLinear(lettered, referenceOf, { from: 250, to: 16_000 });
+    // A title the text beside it almost prints, over and over.
+    const touching = (n: number) =>
+      `<element-citation><article-title>${'a a '.repeat(n)}b</article-title></element-citation>` +
+      `<mixed-citation>${'a a '.repeat(2 * n)}</mixed-citation>`;
+    await expectLinear(touching, referenceOf, { from: 1_250, to: 80_000 });
+    // A title and a text of accented letters.
+    const marks = (n: number) =>
+      `<element-citation><article-title>${'\u0301\u0327'.repeat(n)}b</article-title></element-citation>` +
+      `<mixed-citation>${'a\u0301\u0327'.repeat(n)}</mixed-citation>`;
+    await expectLinear(marks, referenceOf, { from: 1_250, to: 80_000 });
   });
 });
 

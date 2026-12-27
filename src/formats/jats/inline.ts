@@ -11,6 +11,7 @@ import { escapeInline } from '../../render/escape.js';
 import {
   collapseInline,
   emphasis,
+  fileNote,
   formulaImage,
   inlineCode,
   inlineMath,
@@ -250,10 +251,11 @@ function inlineNode(node: XmlNode, ctx: JatsContext): string {
       const chosen = selectAlternative(node);
       return chosen ? inlineNode(chosen, ctx) : '';
     }
-    case 'inline-graphic':
-    case 'graphic':
     case 'media':
     case 'inline-media':
+      return ` ${inlineMarkdown(children, ctx)} ${fileNote(attrOf(node, 'xlink:href'))} `;
+    case 'inline-graphic':
+    case 'graphic':
     case 'alt-text':
     case 'long-desc':
       return '';

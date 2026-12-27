@@ -341,6 +341,115 @@ describe('figures inside a box (#169)', () => {
   });
 });
 
+describe('a figure published as several pictures', () => {
+  it('keeps every picture, in order', () => {
+    // PMC7823536, Figure 10: one figure over two pages.
+    const { figure } = onlyFigure(
+      '<label>Figure 10</label><caption><p>Training and test.</p></caption>' +
+        '<graphic xlink:href="g010a.jpg"/><graphic xlink:href="g010b.jpg"/>',
+    );
+    expect(figure).toEqual({
+      caption: 'Training and test.',
+      href: 'g010a.jpg',
+      hrefs: ['g010a.jpg', 'g010b.jpg'],
+      id: 'Fig1',
+      label: 'Figure 10',
+      type: 'figure',
+    });
+  });
+
+  it('reads each <alternatives> as one picture, in its web format', () => {
+    const formats = (name: string) =>
+      `<alternatives><graphic xlink:href="${name}.tif" specific-use="print"/>` +
+      `<graphic xlink:href="${name}.jpg" specific-use="web"/></alternatives>`;
+    expect(onlyFigure(formats('a')).figure).toEqual({ href: 'a.jpg', id: 'Fig1', type: 'figure' });
+    expect(onlyFigure(formats('a') + formats('b')).figure).toEqual({
+      href: 'a.jpg',
+      hrefs: ['a.jpg', 'b.jpg'],
+      id: 'Fig1',
+      type: 'figure',
+    });
+  });
+
+  it('passes over a picture with no file', () => {
+    expect(onlyFigure('<graphic/><graphic xlink:href="b.jpg"/>').figure).toEqual({
+      href: 'b.jpg',
+      id: 'Fig1',
+      type: 'figure',
+    });
+  });
+});
+
+describe('a file set in text', () => {
+  const file = (href: string) => `<media xlink:href="${href}" mimetype="application"/>`;
+  /** A figure's source data, as eLife sets it in the figure's caption. */
+  const sourceData = (n: number) =>
+    `<p><supplementary-material id="sd${n}"><label>Figure 1—source data ${n}.</label>` +
+    `<caption><title>Counts.</title></caption>${file(`fig1-data${n}.xlsx`)}</supplementary-material></p>`;
+  const dataBlock = (n: number) => ({
+    caption: '**Counts.**',
+    href: `fig1-data${n}.xlsx`,
+    id: `sd${n}`,
+    label: `Figure 1—source data ${n}.`,
+    type: 'supplement',
+  });
+
+  it('names a file a footnote holds, a figure around it or not', () => {
+    // PMC12202975: a data availability note, each file a <fig> in a paragraph of its own.
+    const { footnotes } = parseArticle({
+      back:
+        '<fn-group><fn id="fn1"><p>Dataset 1. Raw scores.</p>' +
+        `<p> <fig id="d1">${file('dataset1.xlsx')}</fig> </p><p>Dataset 2${file('dataset2.xlsx')}</p></fn>` +
+        '<fn id="fn2"><p><supplementary-material><label>Data S1</label><caption><p>Codes.</p></caption>' +
+        `${file('s1.csv')}</supplementary-material></p></fn></fn-group>`,
+      body: '<p>Body.</p>',
+    });
+    expect(footnotes).toEqual([
+      {
+        id: 'fn1',
+        text: 'Dataset 1. Raw scores. (file: dataset1.xlsx) Dataset 2 (file: dataset2.xlsx)',
+      },
+      { id: 'fn2', text: '**Data S1.** Codes. (file: s1.csv)' },
+    ]);
+  });
+
+  it('reads the files in a figure or table caption as supplements after it', () => {
+    // PMC12711195, Figure 1.
+    const { body } = parseBody(
+      `<sec><fig id="F1"><label>Figure 1.</label><caption><title>Nerves.</title><p>(A) Hearts.</p>${sourceData(1)}` +
+        `${sourceData(2)}</caption><graphic xlink:href="fig1.jpg"/><p><fig id="F1s1"><label>Figure 1—figure supplement 1.</label>` +
+        '<graphic xlink:href="fig1-s1.jpg"/></fig></p></fig>' +
+        `<table-wrap id="T1"><caption><p>Rates.</p>${sourceData(3)}</caption>` +
+        '<table><tbody><tr><td>a</td></tr></tbody></table></table-wrap></sec>',
+    );
+    expect(body[0]?.blocks).toEqual([
+      {
+        caption: '**Nerves.** (A) Hearts.',
+        href: 'fig1.jpg',
+        id: 'F1',
+        label: 'Figure 1.',
+        type: 'figure',
+      },
+      dataBlock(1),
+      dataBlock(2),
+      { href: 'fig1-s1.jpg', id: 'F1s1', label: 'Figure 1—figure supplement 1.', type: 'figure' },
+      { caption: 'Rates.', headerRows: 0, id: 'T1', rows: [['a']], type: 'table' },
+      dataBlock(3),
+    ]);
+  });
+
+  it('names a file set inside a sentence that cannot be split around it', () => {
+    const { body } = parseBody(
+      `<sec><fig id="F1"><caption><p>Sequences${file('s1.fasta')}in full.</p></caption></fig>` +
+        `<table-wrap><table><tbody><tr><td>Movie ${file('m1.mp4')}</td></tr></tbody></table></table-wrap></sec>`,
+    );
+    expect(body[0]?.blocks).toEqual([
+      { caption: 'Sequences (file: s1.fasta) in full.', id: 'F1', type: 'figure' },
+      { headerRows: 0, rows: [['Movie (file: m1.mp4)']], type: 'table' },
+    ]);
+  });
+});
+
 describe('a pointer wrapped in <alternatives> (#142)', () => {
   /**
    * No figure of this shape turned up in a ~2,000-figure live sample, so these cases

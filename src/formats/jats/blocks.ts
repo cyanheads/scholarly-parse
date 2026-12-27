@@ -27,6 +27,7 @@ import { escapeInline, foldLineBreaks } from '../../render/escape.js';
 import {
   collapseInline,
   emphasis,
+  fileNote,
   formulaImage,
   inlineCode,
   inlineMath,
@@ -192,25 +193,33 @@ function renderBlock(node: XmlNode, ctx: JatsContext): Block[] {
         return [{ text: `${head}${words.join(', ')}`, type: 'paragraph' }];
       });
     case 'table-wrap':
-      return [parseTableWrap(node, captionText(findOne(node, 'caption'), ctx), ctx)];
+      return [
+        parseTableWrap(node, captionText(findOne(node, 'caption'), ctx), ctx),
+        ...captionFiles(node, ctx),
+      ];
     case 'table-wrap-group':
     case 'fig-group':
     case 'disp-formula-group':
       return [
         ...groupCaption(node, ctx),
+        ...captionFiles(node, ctx),
         ...flowBlocks(withoutTags(children, 'caption', 'label'), ctx),
       ];
     case 'fig': {
       // A figure with no label, caption, or alt text whose file is a `<media>` (a review
       // report's PDF) has nothing to show: it is a file to open.
       const shown = figure(node, ctx);
-      const pointer = assetPointer(node);
+      const [pointer] = assetPointers(node);
       const opaque = !shown.label && !shown.caption && !shown.alt;
       const asset =
         opaque && pointer && tagNameOf(pointer) === 'media' ? supplement(node, ctx) : shown;
       // Figure supplements nest inside their parent figure, often wrapped in a
       // `<p content-type="supplemental-figure">`; they follow it as figures of their own.
-      return [asset, ...flowBlocks(withoutTags(children, ...FIGURE_PARTS), ctx)];
+      return [
+        asset,
+        ...captionFiles(node, ctx),
+        ...flowBlocks(withoutTags(children, ...FIGURE_PARTS), ctx),
+      ];
     }
     case 'graphic': {
       const href = attrOf(node, 'xlink:href');
@@ -219,7 +228,7 @@ function renderBlock(node: XmlNode, ctx: JatsContext): Block[] {
     }
     case 'supplementary-material':
     case 'media':
-      return [supplement(node, ctx)];
+      return [supplement(node, ctx), ...captionFiles(node, ctx)];
     case 'list':
       return nonEmpty(list(node, ctx, true));
     case 'def-list':
@@ -275,13 +284,13 @@ function withoutTags(nodes: XmlNodeList, ...tags: string[]): XmlNodeList {
 /**
  * A `<caption>` as one line: its title in bold, then its paragraphs. The title and
  * paragraphs are separate statements; reading them as one run glued the title onto the
- * first sentence. (#111, #134)
+ * first sentence. Files set in a paragraph of their own are {@link captionFiles}. (#111, #134)
  */
-export function captionText(caption: XmlNode | undefined, ctx: JatsContext): string | undefined {
+function captionText(caption: XmlNode | undefined, ctx: JatsContext): string | undefined {
   if (!caption) return;
   const parts: string[] = [];
   for (const child of childrenOf(caption)) {
-    if (isTextNode(child)) continue;
+    if (isTextNode(child) || holdsOnlyFiles(child)) continue;
     const piece = inlineText(child, ctx);
     if (!piece) continue;
     parts.push(tagNameOf(child) === 'title' ? emphasis(piece, '**') : piece);
@@ -325,14 +334,23 @@ const FIGURE_PARTS = [
 const POINTER_TAGS: ReadonlySet<string> = new Set(['graphic', 'media']);
 
 /**
- * The `<graphic>`/`<media>` an asset hangs its file on: a direct child, else the web
- * rendering its `<alternatives>` offers (JATS4R marks renderings `web` and `print`).
- * (#142)
+ * The elements an asset hangs its files on, in order: its `<graphic>`s, more than one when
+ * a figure is published as several pictures, else its `<media>`, else the rendering each of
+ * its `<alternatives>` offers, which are one picture in several formats. (#142)
  */
-function assetPointer(node: XmlNode): XmlNode | undefined {
-  const direct = findOne(node, 'graphic') ?? findOne(node, 'media');
-  if (direct) return direct;
-  const pointers = childrenOf(findOne(node, 'alternatives')).filter((child) =>
+function assetPointers(node: XmlNode): XmlNode[] {
+  const graphics = findAll(node, 'graphic');
+  if (graphics.length > 0) return graphics;
+  const media = findOne(node, 'media');
+  if (media) return [media];
+  return findAll(node, 'alternatives')
+    .map(webRendering)
+    .filter((file) => file !== undefined);
+}
+
+/** The file an `<alternatives>` marks for the web (JATS4R marks renderings `web` and `print`), else its first. */
+function webRendering(alternatives: XmlNode): XmlNode | undefined {
+  const pointers = childrenOf(alternatives).filter((child) =>
     POINTER_TAGS.has(tagNameOf(child) ?? ''),
   );
   return (
@@ -341,32 +359,50 @@ function assetPointer(node: XmlNode): XmlNode | undefined {
   );
 }
 
+/** Elements that are a file to open. */
+const FILE_TAGS: ReadonlySet<string> = new Set(['media', 'supplementary-material']);
+
+/** True for a caption's paragraph that holds nothing but files: eLife sets a figure's source data in one. */
+function holdsOnlyFiles(node: XmlNode): boolean {
+  const content = childrenOf(node).filter((child) => !isTextNode(child) || textOf(child).trim());
+  return content.length > 0 && content.every((child) => FILE_TAGS.has(tagNameOf(child) ?? ''));
+}
+
+/** The files set in an asset's caption, as supplements that follow it. */
+function captionFiles(node: XmlNode, ctx: JatsContext): Block[] {
+  return [node, ...assetPointers(node)].flatMap((holder) =>
+    flowBlocks(childrenOf(findOne(holder, 'caption')).filter(holdsOnlyFiles), ctx),
+  );
+}
+
 /**
- * Label, caption, and file reference of a `<fig>` or `<supplementary-material>`. A
+ * Label, caption, and file references of a `<fig>` or `<supplementary-material>`. A
  * common deposit style hangs the label and caption on the `<graphic>`/`<media>` instead
  * of the asset; the asset's own win where it has them. (#130)
  */
 function assetParts(node: XmlNode, ctx: JatsContext) {
-  const pointer = assetPointer(node);
+  const pointers = assetPointers(node);
+  const [pointer] = pointers;
   const id = attrOf(node, 'id');
   const label = text(findOne(node, 'label')) || text(findOne(pointer, 'label')) || undefined;
   const ownCaption =
     captionText(findOne(node, 'caption'), ctx) ?? captionText(findOne(pointer, 'caption'), ctx);
   const credit = inlineText(findOne(node, 'attrib'), ctx);
   const caption = [ownCaption, credit].filter(Boolean).join(' ') || undefined;
-  const href = pointer ? attrOf(pointer, 'xlink:href') : undefined;
-  return { caption, href, id, label, pointer };
+  const hrefs = pointers.flatMap((file) => attrOf(file, 'xlink:href') || []);
+  return { caption, hrefs, id, label, pointer };
 }
 
 function figure(node: XmlNode, ctx: JatsContext): FigureBlock {
-  const { caption, href, id, label, pointer } = assetParts(node, ctx);
+  const { caption, hrefs, id, label, pointer } = assetParts(node, ctx);
   const alt = text(findOne(node, 'alt-text')) || text(findOne(pointer, 'alt-text')) || undefined;
   return {
     type: 'figure',
     ...(id && { id }),
     ...(label && { label }),
     ...(caption && { caption }),
-    ...(href && { href }),
+    ...(hrefs[0] && { href: hrefs[0] }),
+    ...(hrefs.length > 1 && { hrefs }),
     ...(alt && { alt }),
   };
 }
@@ -376,13 +412,13 @@ function figure(node: XmlNode, ctx: JatsContext): FigureBlock {
  * `<supplementary-material>` (JMIR's description of an appendix file) follows its caption.
  */
 function supplement(node: XmlNode, ctx: JatsContext): SupplementBlock {
-  const { caption: assetCaption, href, id, label } = assetParts(node, ctx);
+  const { caption: assetCaption, hrefs, id, label } = assetParts(node, ctx);
   const tag = tagNameOf(node);
   const prose =
     tag === 'supplementary-material' ? findAll(node, 'p').map((p) => inlineText(p, ctx)) : [];
   const caption = [assetCaption, ...prose].filter(Boolean).join(' ') || undefined;
   const ownHref = tag === 'media' ? attrOf(node, 'xlink:href') : undefined;
-  const target = href ?? ownHref;
+  const target = hrefs[0] ?? ownHref;
   return {
     type: 'supplement',
     ...(id && { id }),
@@ -530,9 +566,9 @@ export function collectFootnotes(node: XmlNode, ctx: JatsContext): void {
 /**
  * A note's blocks as one line of inline Markdown, in order: a paragraph's text, a list's
  * title and items, a formula as inline math (else its text), code as inline code, the
- * title and blocks of a quote or box, and the label and caption of a figure, table, or
- * supplement. A table's rows do not fit in a line, so leaving them out is warned of, with
- * the note's ID as `where`.
+ * title and blocks of a quote or box, the label and caption of a figure, table, or
+ * supplement, and a supplement's file name. A table's rows do not fit in a line, so leaving
+ * them out is warned of, with the note's ID as `where`.
  */
 function noteText(blocks: readonly Block[], ctx: JatsContext, where: string | undefined): string {
   return blocks
@@ -572,8 +608,11 @@ function blockText(block: Block, ctx: JatsContext, where: string | undefined): s
       );
       return labelLine(block.label, block.caption);
     case 'figure':
-    case 'supplement':
       return labelLine(block.label, block.caption);
+    case 'supplement':
+      return [labelLine(block.label, block.caption), fileNote(block.href)]
+        .filter(Boolean)
+        .join(' ');
   }
 }
 

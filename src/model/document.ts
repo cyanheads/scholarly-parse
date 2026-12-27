@@ -276,7 +276,10 @@ export type Block =
   | BoxBlock
   | SupplementBlock;
 
-/** One entry in the reference list. */
+/**
+ * One entry in the reference list. An entry citing several works, `(a)`, `(b)`, holds them
+ * all in `text`; its other fields are the first work's.
+ */
 export interface Reference {
   /**
    * arXiv ID without the `arXiv:` prefix, version kept when the entry prints one
