@@ -49,6 +49,7 @@ const FURNITURE_TAGS: ReadonlySet<string> = new Set([
   'embed',
   'footer',
   'form',
+  'head',
   'iframe',
   'input',
   'label',
@@ -64,6 +65,7 @@ const FURNITURE_TAGS: ReadonlySet<string> = new Set([
   'svg',
   'template',
   'textarea',
+  'title',
   'video',
 ]);
 
@@ -84,7 +86,8 @@ const FURNITURE_ROLES: ReadonlySet<string> = new Set([
 
 /**
  * Words that mark an element as page furniture when one appears as a token of its class
- * or ID (`figure-inline-download`, `c-article-metrics-bar`, `u-hide`, `sr-only`).
+ * or ID (`figure-inline-download`, `c-article-metrics-bar`, `sr-only`). {@link isHidden}
+ * reads `hide`, which can hold for one kind of screen alone.
  */
 const FURNITURE_TOKENS: ReadonlySet<string> = new Set([
   'ad',
@@ -104,7 +107,6 @@ const FURNITURE_TOKENS: ReadonlySet<string> = new Set([
   'download',
   'downloads',
   'dropdown',
-  'hide',
   'masthead',
   'metrics',
   'modal',
@@ -139,6 +141,41 @@ export function nameTokens(value: string | null): string[] {
     .map((token) => token.toLowerCase());
 }
 
+/** First words of a name for what a region has or lacks, not for what it is: `has_sidebar`, `no-sidebar`. */
+const HAVING: ReadonlySet<string> = new Set(['has', 'no', 'with', 'without']);
+
+/** The word tokens of an element's classes and its ID, those naming what it has or lacks left out. */
+export function boxNames(element: Element): string[][] {
+  return [...element.classList, element.getAttribute('id')]
+    .map(nameTokens)
+    .filter(([first]) => first !== undefined && !HAVING.has(first));
+}
+
+/** Words for where a `hide-on-…` class hides an element: a place a reader at a desktop screen is not, or that screen. */
+const ELSEWHERE: ReadonlySet<string> = new Set([
+  'mobile',
+  'phone',
+  'print',
+  'sm',
+  'small',
+  'tablet',
+  'xs',
+]);
+const DESKTOP: ReadonlySet<string> = new Set(['desktop', 'large', 'lg', 'md', 'xl']);
+
+/**
+ * True when a class or ID with the word `hide` hides the element on a desktop screen.
+ * One that names a phone, tablet, or print alone (Copernicus sets whole sections in
+ * `hide-on-mobile-soft`) leaves it to be read there.
+ */
+function isHidden(element: Element): boolean {
+  return [...element.classList, element.getAttribute('id')].some((name) => {
+    const words = nameTokens(name);
+    if (!words.includes('hide')) return false;
+    return !words.some((word) => ELSEWHERE.has(word)) || words.some((word) => DESKTOP.has(word));
+  });
+}
+
 /**
  * True for an element that is page furniture and never article content, a "back to top"
  * link (`pane-highwire-back-to-top`, `backToTop`) among them.
@@ -151,12 +188,10 @@ export function isFurniture(element: Element): boolean {
   if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(element.getAttribute('style') ?? ''))
     return true;
   if (element.classList.contains('hidden')) return true;
-  const tokens = [
-    ...nameTokens(element.getAttribute('class')),
-    ...nameTokens(element.getAttribute('id')),
-  ];
+  const tokens = boxNames(element).flat();
   return (
     tokens.some((token) => FURNITURE_TOKENS.has(token)) ||
+    (tokens.includes('hide') && isHidden(element)) ||
     ` ${tokens.join(' ')} `.includes(' back to top ')
   );
 }

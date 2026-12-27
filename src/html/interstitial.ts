@@ -20,7 +20,8 @@ const SIGNATURES: [RegExp, string][] = [
     /<title>\s*Just a moment\.\.\.\s*<\/title>|challenges\.cloudflare\.com|_cf_chl_opt|cf-browser-verification|Enable JavaScript and cookies to continue|Checking if the site connection is secure/i,
     'a Cloudflare challenge page',
   ],
-  [/<title>\s*Attention Required! \| Cloudflare/i, 'a Cloudflare block page'],
+  // Without the `!`, the page a session gets once it sends too many requests.
+  [/<title>\s*Attention Required!? \| Cloudflare/i, 'a Cloudflare block page'],
   [/captcha-delivery\.com/i, 'a DataDome challenge page'],
   [/_Incapsula_Resource|Incapsula incident ID/i, 'an Imperva challenge page'],
   [/distil_r_captcha/i, 'a Distil Networks challenge page'],
@@ -90,10 +91,22 @@ const HTTP_ERROR =
   /^(?:HTTP Status |Error )?([45]\d\d)(?: - [^<>]{1,78}\.|(?: | – )(?:Bad Request|Unauthorized|Payment Required|Forbidden|Not Found|Method Not Allowed|Not Acceptable|Proxy Authentication Required|Request Time-?out|Conflict|Gone|Length Required|Precondition Failed|(?:Request Entity|Payload|Content) Too Large|(?:Request-)?URI Too (?:Long|Large)|Unsupported Media Type|(?:Requested )?Range Not Satisfiable|Expectation Failed|I['’]m a teapot|Misdirected Request|Unprocessable (?:Entity|Content)|Locked|Failed Dependency|Too Early|Upgrade Required|Precondition Required|Too Many Requests|Request Header (?:Fields|Or Cookie) Too Large|Unavailable For Legal Reasons|Client Closed Request|Internal Server Error|Not Implemented|Bad Gateway|Service (?:Temporarily )?Unavailable|Gateway Time-?out|HTTP Version Not Supported|Variant Also Negotiates|Insufficient Storage|Loop Detected|Not Extended|Network Authentication Required)\.?)$/i;
 
 /**
+ * A server error's reason phrase as a whole heading with no code, as Fastly and Varnish
+ * write it (`<h1>Service Unavailable</h1>`). Phrases a paper's title could be (`Conflict`,
+ * `Gone`) are left out.
+ */
+const BARE_ERROR =
+  /^(?:Internal Server Error|Bad Gateway|Service (?:Temporarily )?Unavailable|Gateway Time-?out|Too Many Requests)\.?$/i;
+
+/** A sign-in form's heading: a site sends a reader without access there from the article's address. */
+const SIGN_IN = /^(?:log[ -]?in|sign[ -]?in)$/i;
+const PASSWORD_FIELD = /<input\b[^<>]*\btype=["']?password/i;
+
+/**
  * The failure a page standing in for the document reports, or undefined for a real page.
  * arXiv's page for a paper it has no HTML conversion of is `empty`, as the paper has no
  * such form, and so is its page for an ID with no paper or a withdrawn version; a
- * challenge, access-denied, or HTTP error page, or a redirect stub, is `blocked`. A page
+ * challenge, access-denied, error, or sign-in page, or a redirect stub, is `blocked`. A page
  * carrying scholarly citation metadata or substantial text never
  * stands in, so a bot-protection script loaded by a real article does not trip this;
  * arXiv's phrases count only inside a `<title>` or `<h1>` that holds text and inline
@@ -114,6 +127,10 @@ export function standInFailure(html: string): ParseFailure | undefined {
   if (match) return blocked(`The page is ${match[1]}, not the document`);
   const status = headings.map((heading) => HTTP_ERROR.exec(heading)?.[1]).find(Boolean);
   if (status) return blocked(`The page is an HTTP ${status} error page, not the document`);
+  if (headings.some((heading) => BARE_ERROR.test(heading)))
+    return blocked('The page is a server error page, not the document');
+  if (headings.some((heading) => SIGN_IN.test(heading)) && PASSWORD_FIELD.test(html))
+    return blocked('The page is a sign-in page, not the document');
   const refresh = metaTags.map(redirectTarget).find(Boolean);
   if (refresh)
     return blocked(

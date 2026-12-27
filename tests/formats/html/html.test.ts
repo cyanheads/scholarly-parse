@@ -73,6 +73,19 @@ describe('interstitials', () => {
     });
   });
 
+  it('reports the page Cloudflare serves a session it limits as blocked', async () => {
+    const result = await parseHtml(
+      '<!DOCTYPE html><html><head><title>Attention Required | Cloudflare</title></head><body><p>We have received a high number of requests from this session. This page will reload automatically in 4 seconds.</p></body></html>',
+    );
+    expect(result).toEqual({
+      error: {
+        message: 'The page is a Cloudflare block page, not the document',
+        reason: 'blocked',
+      },
+      ok: false,
+    });
+  });
+
   it('reports a CDN access-denied page as blocked', async () => {
     const result = await parseHtml(
       '<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD><BODY><H1>Access Denied</H1>Reference #18.1 https://errors.edgesuite.net/18.1</BODY></HTML>',
@@ -186,6 +199,27 @@ describe('interstitials', () => {
         message: `The page is an HTTP ${code} error page, not the document`,
         reason: 'blocked',
       });
+    });
+
+    it('reports an error phrase with no code, and a sign-in form, as blocked', async () => {
+      const outage =
+        '<html><head><title>Nature</title></head><body><h1>Service Unavailable</h1><p>Error details: 503 Backend is unhealthy</p></body></html>';
+      expect(await outcome(outage)).toEqual({
+        message: 'The page is a server error page, not the document',
+        reason: 'blocked',
+      });
+      const signIn = (field: string) =>
+        `<html><head><title>Login | Journal of Tests</title></head><body><h1>\n Login </h1><form><input ${field}></form><p>${PROSE}</p></body></html>`;
+      expect(await outcome(signIn('name="password" type="password"'))).toEqual({
+        message: 'The page is a sign-in page, not the document',
+        reason: 'blocked',
+      });
+      for (const html of [
+        signIn('type="text"'),
+        page(`<h2>Bad Gateway</h2><p>${PROSE}</p>`),
+        `<html><body><h1>Conflict</h1><p>${PROSE}</p></body></html>`,
+      ])
+        expect((await parseHtml(html)).ok).toBe(true);
     });
 
     it('reads a page as a paper when its error-like title is not a status line alone', async () => {
@@ -509,6 +543,33 @@ describe('outline', () => {
     ]);
   });
 
+  it('files Copernicus’s closing statements as back matter', async () => {
+    const document = await parse(
+      page(`<h2>Introduction</h2><p>${PROSE}</p><h2>Disclaimer</h2><p>Neutral.</p>
+        <h2>Financial support</h2><p>A grant.</p><h2>Review statement</h2><p>Edited by J. Roe.</p>`),
+    );
+    expect(document.body.map((s) => s.title)).toEqual(['Introduction']);
+    expect(document.back.map((s) => [s.title, s.kind])).toEqual([
+      ['Disclaimer', 'notes'],
+      ['Financial support', 'declarations'],
+      ['Review statement', 'notes'],
+    ]);
+  });
+
+  it('leaves out a note’s arrow back to where the text cites it', async () => {
+    const document = await parse(
+      page(`<h2>Introduction</h2><p id="ref-1">${PROSE}</p><h2>Footnotes</h2>
+        <ul><li id="fn-1"><p><a class="rev-xref" href="#ref-1">↵</a>* Co-first authors, <a href="#ref-1">see above</a></p></li></ul>`),
+    );
+    expect(blocks(document.back)).toEqual([
+      {
+        items: [[{ text: '\\* Co-first authors, see above', type: 'paragraph' }]],
+        ordered: false,
+        type: 'list',
+      },
+    ]);
+  });
+
   it('keeps the article sections a page sets beside its reference list, after it', async () => {
     const section = (heading: string, text: string, name = 'section') =>
       `<div class="${name}"><h2>${heading}</h2>${text}</div>`;
@@ -584,6 +645,66 @@ describe('outline', () => {
     expect(JSON.stringify(document)).not.toMatch(/accesses|Another paper|Share/);
   });
 
+  it('reads sections headed by a <div class="h1"> in a wrapper of its own, with content hidden on a phone alone', async () => {
+    const section = (id: string, title: string, content: string) =>
+      `<div id="${id}" class="sec"><div class="header-element"><span><div class="h1">${title}</div></span></div><div class="${id}-content show-no-js hide-on-mobile-soft">${content}</div></div>`;
+    const document = await parse(
+      page(`${section('abstract', 'Abstract', '<p>Summary.</p>')}
+        <div class="sec"><p>Received: 9 April 2023.</p></div>
+        ${section('section1', '1 Introduction', `<p>${PROSE}</p>`)}
+        ${section('section2', '2 Methods', `<div class="sec"><h2>2.1 Sites</h2><p>${PROSE}</p></div><p class="hide-on-desktop">Tap to expand.</p>`)}
+        ${section('section3', 'References', '<p class="ref">Roe R. A cited work. J Tests. 2020.</p>')}`),
+    );
+    expect(document.abstracts.map((a) => toText({ ...document, abstracts: [a] }))).toHaveLength(1);
+    expect(blocks(document.abstracts[0]?.sections ?? [])).toEqual([
+      { text: 'Summary.', type: 'paragraph' },
+    ]);
+    expect(
+      document.body.map((s) => [s.id, s.label, s.title, s.sections.map((sub) => sub.title)]),
+    ).toEqual([
+      ['section1', '1', 'Introduction', []],
+      ['section2', '2', 'Methods', ['Sites']],
+    ]);
+    expect(toText(document)).not.toContain('Tap to expand');
+    expect(document.references).toHaveLength(1);
+  });
+
+  it.each([
+    ['a tag between <head> and <body>', '<html><head>#</head><link rel="stylesheet"><body>', true],
+    ['no <body> tag', '<html><head>#</head>', false],
+    ['no <html>, <head>, or <body> tag', '<!doctype html>#', false],
+    ['text before <html>', '\ufeff<div></div><html><head>#</head><body>', true],
+  ])('reads a page with %s', async (_, opening, closed) => {
+    const head = '<meta charset="utf-8"><title>Site name</title>';
+    const document = await parse(
+      `${opening.replaceAll('#', head)}<h1>A study</h1><p>Jane Doe</p><h2>Methods</h2><p>${PROSE}</p>${closed ? '</body></html>' : ''}`,
+    );
+    expect(document.metadata.title).toBe('A study');
+    expect(document.body.map((s) => [s.title, s.blocks.length])).toEqual([['Methods', 1]]);
+    expect(toMarkdown(document)).not.toContain('Site name');
+  });
+
+  it('reads a class of many words in time linear in its length', async () => {
+    for (const word of ['hide-on-', 'references-1-'])
+      await expectLinear(
+        (n) =>
+          page(
+            `<h2>Notes</h2><p>${PROSE}</p><div class="${word.repeat(n)}mobile">A note in a box.</div>`,
+          ),
+        (html) => parseHtml(html),
+        { from: 625, to: 40_000 },
+      );
+  });
+
+  it('reads a short label styled as a heading as text', async () => {
+    const document = await parse(
+      page(
+        `<h2>Introduction</h2><p>${PROSE}</p><p class="h5">Keywords</p><p>lattices</p><div class="h5"><p>${PROSE}</p></div>`,
+      ),
+    );
+    expect(document.body.map((s) => [s.title, s.sections.length])).toEqual([['Introduction', 0]]);
+  });
+
   it('skips a back-to-top link by its whole words, not by letters inside other words', async () => {
     const document = await parse(
       page(`
@@ -633,6 +754,249 @@ describe('landing pages', () => {
       `<html><body><main><h3>A study of things</h3><p>${PROSE}</p><h3>Methods</h3><p>How.</p></main></body></html>`,
     );
     expect(document.body.map((section) => section.title)).toEqual(['A study of things', 'Methods']);
+  });
+
+  /** The article page of Open Journal Systems' default theme: `main` and `details` are its two columns. */
+  const ojs = (main: string, { details = '', meta = '' } = {}) => `<html lang="es"><head>
+    <meta name="citation_title" content="A study of things">${meta}</head>
+    <body class="pkp_page_article pkp_op_view"><div class="pkp_structure_page">
+    <div class="pkp_structure_content has_sidebar"><div class="pkp_structure_main" role="main">
+    <article class="obj_article_details"><h1 class="page_title">A study of things</h1><div class="row">
+      <div class="main_entry">${main}</div>
+      <div class="entry_details">${details}</div>
+    </div></article></div>
+    <div class="pkp_structure_sidebar left" role="complementary"><p>${PROSE}</p></div></div>
+    <div class="pkp_structure_footer_wrapper" role="contentinfo"><div><p>${PROSE}</p></div></div>
+    </div></body></html>`;
+
+  it('reads the article beside a sidebar and above a footer that hold more prose than it does', async () => {
+    const document = await parse(
+      ojs('<section class="item abstract"><h2 class="label">Abstract</h2><p>Short.</p></section>'),
+    );
+    expect(blocks(document.abstracts[0]?.sections ?? [])).toEqual([
+      { text: 'Short.', type: 'paragraph' },
+    ]);
+  });
+
+  const RECORD = {
+    before: `<section class="item authors"><h2 class="pkp_screen_reader">Autores/as</h2><ul class="authors"><li><span class="name">Jane Doe</span> Universidad de Algún Lugar</li></ul></section>
+      <section class="item doi"><h2 class="label">DOI:</h2><span class="value"><a href="https://doi.org/10.1234/abc.5">https://doi.org/10.1234/abc.5</a></span></section>
+      <section class="item keywords"><h2 class="label">Palabras clave:</h2><span class="value">suelo, bacterias</span></section>`,
+    details: `<div class="item galleys"><h2 class="pkp_screen_reader">Descargas</h2><ul class="value galleys_links"><li><a href="/download/1">PDF</a></li></ul></div>
+      <div class="item published"><section class="sub_item"><h2 class="label">Publicado</h2><div class="value">2022-09-19</div></section></div>
+      <div class="item citation"><section class="sub_item citation_display"><h2 class="label">Cómo citar</h2><div class="value"><div class="csl-entry">Doe, J. (2022). A study of things. <i>Journal of Tests</i>.</div></div></section></div>
+      <div class="item issue"><section class="sub_item"><h2 class="label">Número</h2><div class="value"><a href="/issue/1">Vol. 32</a>, 2022</div></section><section class="sub_item"><h2 class="label">Sección</h2><div class="value">Artículos</div></section></div>
+      <div class="item copyright"><h2 class="label">Licencia</h2><p>Las autoras y los autores conservan sus derechos y ceden a la revista el derecho de primera publicación, con el trabajo registrado bajo una licencia que permite compartirlo.</p></div>`,
+  };
+  const codes = (document: ScholarlyDocument) =>
+    document.diagnostics.warnings.map((warning) => warning.code);
+
+  it('reads the parts of a page’s record, in whatever language they are headed, as no body', async () => {
+    const abstract =
+      '<section class="item abstract"><h2 class="label">Resumen</h2><p>Un resumen.</p></section>';
+    const document = await parse(ojs(RECORD.before + abstract, { details: RECORD.details }));
+    expect(document.abstracts.map((a) => [a.kind, a.title, blocks(a.sections)])).toEqual([
+      ['main', 'Resumen', [{ text: 'Un resumen.', type: 'paragraph' }]],
+    ]);
+    expect([document.body, document.back]).toEqual([[], []]);
+    expect(codes(document)).toContain('no-body');
+
+    const obituary = await parse(ojs(RECORD.before, { details: RECORD.details }));
+    expect([obituary.abstracts, obituary.body, obituary.back]).toEqual([[], [], []]);
+    expect(codes(obituary)).toEqual(expect.arrayContaining(['no-abstract', 'no-body']));
+  });
+
+  it('reads the abstract and references a theme sets under the hidden heading of its author list', async () => {
+    const document = await parse(
+      ojs(`${RECORD.before.split('<section class="item doi">')[0]}
+        <section class="item abstract"><h3 class="label">Resumen</h3><p>Un resumen.</p></section>
+        <section class="item references"><h3 class="label">Citas</h3><div class="value"><p>Roe R. 2020. A cited work. J Tests.</p></div></section>`),
+    );
+    expect(document.abstracts.map((a) => a.title)).toEqual(['Resumen']);
+    expect(document.body).toEqual([]);
+    expect(document.references.map((r) => r.text)).toEqual(['Roe R. 2020. A cited work. J Tests.']);
+  });
+
+  it.each([
+    [
+      'boxes of other themes',
+      `<div class="article-details-block article-details-abstract"><h2>Résumé</h2><p>Un résumé.</p></div>
+       <div class="article-details-block article-details-license"><p>Sous licence.</p></div>
+       <section class="article-citation mb-5"><div class="p-4"><div class="card-header"><h4>Comment citer</h4></div><div class="card-body">Doe J. 2022.</div></div></section>
+       <div id="articlesBySameAuthorList"><h3>Autres textes</h3><ul><li>Jane Doe, <a href="/2">Another study</a></li></ul></div>`,
+      'Résumé',
+    ],
+    [
+      'an abstract titled in a language of its own, in a box with no name',
+      '<div class="col"><h3>dr Jane Doe</h3></div><div class="col"><h3>Abstrakt</h3><p>Un résumé.</p></div>',
+      'Abstrakt',
+    ],
+    [
+      'an abstract titled in no language known, in a box named for it',
+      '<div class="full abstract"><h2>Тезисы статьи</h2><p>Un résumé.</p></div>',
+      'Тезисы статьи',
+    ],
+  ])('reads %s', async (_, main, title) => {
+    const document = await parse(ojs(main));
+    expect(document.abstracts.map((a) => [a.kind, a.title, blocks(a.sections)])).toEqual([
+      ['main', title, [{ text: 'Un résumé.', type: 'paragraph' }]],
+    ]);
+    expect(document.body).toEqual([]);
+    expect(codes(document)).toContain('no-body');
+  });
+
+  it('keeps an article’s sections in boxes with the names a record’s parts have', async () => {
+    const document = await parse(
+      ojs(`<section class="item abstract"><h2>Abstract</h2><p>Short.</p></section>
+        <section class="item keywords"><h2>Keywords</h2><p>soil</p></section><p>${PROSE}</p>
+        <section class="issue"><h2>The issue</h2><p>${PROSE}</p></section>
+        <section id="authors"><h2>Author contributions</h2><p>JD wrote it.</p></section>
+        <section class="fulltext"><h2>Methods</h2><p>${PROSE}</p><h3 id="citation">Citation counts</h3><p>${PROSE}</p></section>`),
+    );
+    expect(document.body.map((s) => [s.title, s.sections.map((sub) => sub.title)])).toEqual([
+      [undefined, []],
+      ['The issue', []],
+      ['Methods', ['Citation counts']],
+    ]);
+    expect(document.back.map((s) => s.title)).toEqual(['Author contributions']);
+  });
+
+  it('keeps an article in a wrapper whose classes end in the name of a record’s part', async () => {
+    // WordPress writes a post's tags and categories as classes of the box around it.
+    for (const name of ['post hentry tag-copyright', 'post category-citation', 'layout--with-doi'])
+      for (const [title, inner] of [
+        ['<h1>A study of things</h1>', ''],
+        ['', '<h1>A study of things</h1>'],
+      ]) {
+        const document = await parse(
+          `<html><body><main>${title}<article class="${name}">${inner}<div class="entry-content">
+            <h2>Introduction</h2><p>${PROSE}</p><h2>Methods</h2><p>${PROSE}</p></div></article></main></body></html>`,
+        );
+        expect(document.body.map((section) => section.title)).toEqual(['Introduction', 'Methods']);
+      }
+  });
+
+  it('reads the abstracts a page’s tags declare in other languages, the article’s own as the main one', async () => {
+    const tag = (language: string, text: string) =>
+      `<meta name="DC.Description" xml:lang="${language}" content="${text}">`;
+    const meta = `<meta name="citation_language" content="fr">${tag('en', 'We ask what soil holds.')}${tag('es', 'Preguntamos qué hay en el suelo.')}${tag('fr', 'Nous demandons ce que le sol contient.')}`;
+    const abstract =
+      '<section class="item abstract"><h2>Resumen</h2><p>Preguntamos <i>qué</i> hay en el suelo.</p></section>';
+    const document = await parse(ojs(abstract, { meta }));
+    const read = (d: ScholarlyDocument) =>
+      d.abstracts.map((a) => [a.kind, a.language, a.title, toText({ ...d, abstracts: [a] })]);
+    expect(read(document).map((row) => row.slice(0, 3))).toEqual([
+      ['main', 'fr', undefined],
+      ['translated', 'es', 'Resumen'],
+      ['translated', 'en', undefined],
+    ]);
+    expect(blocks(document.abstracts.flatMap((a) => a.sections))).toEqual([
+      { text: 'Nous demandons ce que le sol contient.', type: 'paragraph' },
+      { text: 'Preguntamos *qué* hay en el suelo.', type: 'paragraph' },
+      { text: 'We ask what soil holds.', type: 'paragraph' },
+    ]);
+    expect(new Set(document.abstracts.flatMap((a) => a.sections.map((s) => s.id))).size).toBe(3);
+
+    // One text under two languages is one abstract, and a tag that rewords the page's own adds none.
+    const repeated = await parse(
+      ojs(abstract, {
+        meta: `${tag('en', 'Preguntamos qué hay en el suelo.')}${tag('es', 'Preguntamos qué hay en el suelo.')}${tag('es', 'Otro resumen.')}`,
+      }),
+    );
+    expect(repeated.abstracts.map((a) => a.kind)).toEqual(['main']);
+    const reworded = await parse(ojs(abstract, { meta: tag('en', 'Soil, briefly.') }));
+    expect(reworded.abstracts.map((a) => [a.kind, a.title])).toEqual([['main', 'Resumen']]);
+  });
+
+  it('reads an article’s closing translation as an abstract, and its closing summary as text', async () => {
+    const translated = await parse(
+      page(`<h2>Abstract</h2><p>Short.</p><h2>Introduction</h2><p>${PROSE}</p>
+        <h2>Resumen</h2><p>Un resumen.</p>`),
+    );
+    expect(translated.abstracts.map((a) => [a.kind, a.title])).toEqual([
+      ['main', undefined],
+      ['translated', 'Resumen'],
+    ]);
+    expect(translated.body.map((s) => s.title)).toEqual(['Introduction']);
+
+    for (const title of ['Summary', 'Zusammenfassung', 'Key points']) {
+      const summed = await parse(
+        page(`<h2>Introduction</h2><p>${PROSE}</p><h2>${title}</h2><p>In all, it holds.</p>`),
+      );
+      expect(summed.abstracts).toEqual([]);
+      expect(summed.body.map((s) => s.title)).toEqual(['Introduction', title]);
+    }
+  });
+
+  it('reads a Digital Commons cover page: its prefixed tags, the title under the journal’s name, and no body', async () => {
+    const document = await parse(`<html><head>
+      <meta name="bepress_citation_title" content="A study of things">
+      <meta name="bepress_citation_author" content="Doe, Jane">
+      <meta name="bepress_citation_journal_title" content="Journal of Tests">
+      <meta name="bepress_is_article_cover_page" content="1"></head><body>
+      <div id="header"><h1><a href="/">Journal of Tests</a></h1></div><div id="alpha">
+      <div id="title" class="element"><h1><a href="/1.pdf">A study of things</a></h1></div>
+      <div id="abstract" class="element"><h2>Abstract</h2><p>Short.</p></div>
+      <div id="volnum" class="element"><h2>VolNum</h2><p>19</p></div></div></body></html>`);
+    expect(document.metadata).toMatchObject({
+      authors: [{ name: 'Jane Doe' }],
+      title: 'A study of things',
+      venue: { title: 'Journal of Tests' },
+    });
+    expect(blocks(document.abstracts[0]?.sections ?? [])).toEqual([
+      { text: 'Short.', type: 'paragraph' },
+    ]);
+    expect(document.body).toEqual([]);
+    expect(codes(document)).toContain('no-body');
+  });
+
+  it.each([
+    [
+      'HTML with a label',
+      '&lt;p&gt;&lt;strong&gt;Abstract.&lt;/strong&gt; Soil holds H&lt;sub&gt;2&lt;/sub&gt;O.&lt;/p&gt;&lt;p&gt;More.&lt;/p&gt;',
+      ['Soil holds H_2O.', 'More.'],
+    ],
+    [
+      'HTML with a heading',
+      '&lt;h3&gt;Abstract&lt;/h3&gt; &lt;p&gt;Soil holds water.&lt;/p&gt;',
+      ['Soil holds water.'],
+    ],
+    ['text escaped twice', 'Doe &amp;amp; Roe ask.', ['Doe & Roe ask.']],
+    [
+      'text with a bare sign',
+      'Abstract algebra where a &lt; b &amp; c.',
+      ['Abstract algebra where a < b & c.'],
+    ],
+  ])('reads a tag’s abstract holding %s', async (_, content, paragraphs) => {
+    const document = await parse(
+      `<html><head><meta name="citation_title" content="T"><meta name="citation_abstract" content="${content}"></head><body><h1>T</h1></body></html>`,
+    );
+    expect(blocks(document.abstracts[0]?.sections ?? [])).toEqual(
+      paragraphs.map((text) => ({ text, type: 'paragraph' })),
+    );
+  });
+
+  it('reads a preformatted abstract as the paragraphs it sets', async () => {
+    const document = await parse(
+      page(
+        '<section class="abstract"><h2>Abstract</h2><pre>Soil holds\nwater.\n\nSo *it* does.</pre></section>',
+      ),
+    );
+    expect(blocks(document.abstracts[0]?.sections ?? [])).toEqual([
+      { text: 'Soil holds water.', type: 'paragraph' },
+      { text: 'So \\*it\\* does.', type: 'paragraph' },
+    ]);
+  });
+
+  it('reads an article region inside a box named for the sidebar it has or lacks', async () => {
+    for (const name of ['has_sidebar', 'no-sidebar', 'with-sidebar'])
+      expect(
+        (
+          await parse(
+            `<html><body><div class="${name}"><h1>T</h1><h2>Methods</h2><p>${PROSE}</p></div><div class="sidebar"><h2>News</h2><p>Aside.</p></div></body></html>`,
+          )
+        ).body.map((section) => section.title),
+      ).toEqual(['Methods']);
   });
 });
 
@@ -959,6 +1323,59 @@ describe('figures and tables', () => {
     });
   });
 
+  it('reads a figure that holds captioned figures as itself and each of them', async () => {
+    const panel = (name: string, caption = `(${name}) Panel ${name}.`) =>
+      `<figure id="p${name}"><img src="${name}.png"><figcaption>${caption}</figcaption></figure>`;
+    const figures = async (html: string) =>
+      blocks((await parse(page(`<h2>Results</h2><p>${PROSE}</p>${html}`))).body).slice(1);
+    const read = (name: string) => ({
+      caption: `(${name}) Panel ${name}.`,
+      href: `https://example.org/articles/${name}.png`,
+      id: `p${name}`,
+      type: 'figure',
+    });
+
+    const main = '<figcaption>Figure 1. Main caption.</figcaption>';
+    expect(
+      await figures(`<figure id="f1"><div>${panel('a')}${panel('b')}</div>${main}</figure>`),
+    ).toEqual([
+      { caption: 'Main caption.', id: 'f1', label: 'Figure 1', type: 'figure' },
+      read('a'),
+      read('b'),
+    ]);
+    // A picture belongs to the innermost caption around it, through a figure that has none.
+    expect(
+      await figures(
+        `<figure id="f1"><figure><img src="own.png"></figure>${panel('a')}${main}</figure>`,
+      ),
+    ).toEqual([
+      {
+        caption: 'Main caption.',
+        href: 'https://example.org/articles/own.png',
+        id: 'f1',
+        label: 'Figure 1',
+        type: 'figure',
+      },
+      read('a'),
+    ]);
+    // A figure with neither caption nor picture of its own only sets its panels side by side.
+    expect(await figures(`<figure id="f1">${panel('a')}${panel('b')}</figure>`)).toEqual([
+      read('a'),
+      read('b'),
+    ]);
+  });
+
+  it('reads figures nested in figures in time linear in how many there are', async () => {
+    await expectLinear(
+      (n) =>
+        page(
+          `<h2>Results</h2><p>${PROSE}</p>${'<figure><figcaption>A</figcaption>'.repeat(200)}${'<figure><img src="a.png"><figcaption>b</figcaption></figure>'.repeat(n)}${'</figure>'.repeat(200)}`,
+        ),
+      (html) => parseHtml(html),
+      { from: 500, to: 8_000 },
+    );
+  });
+
   it('takes a table caption from its description and notes from its foot, wherever they sit', async () => {
     const document = await parse(
       page(`<h2>Results</h2><p>${PROSE}</p>
@@ -1172,6 +1589,193 @@ describe('references', () => {
         <h3>Supplementary references</h3><ol><li>3. Poe E. A supplement work. 2019.</li></ol>`),
     );
     expect(document.references.map((r) => r.label)).toEqual(['1', '2', '3']);
+  });
+
+  describe('lists with no heading, or set inside a body section (#102)', () => {
+    /** What the page's references, body sections, and body text read as, for a page whose sections are `main`. */
+    const read = async (main: string) => {
+      const document = await parse(page(`<h2>Introduction</h2><p>${PROSE}</p>${main}`));
+      return {
+        body: document.body.map((s) => [s.title, s.sections.map((sub) => sub.title)]),
+        labels: document.references.map((r) => r.label),
+        references: document.references,
+        text: toText({ ...document, references: [] }),
+      };
+    };
+    const ENTRIES = ['Roe R. A cited work. J Tests. 2020.', 'Doe J. Another work. J Tests. 2021.'];
+    const items = ENTRIES.map((entry) => `<li>${entry}</li>`).join('');
+
+    it('reads both lists of a Highwire page in page order, labels and identifiers kept, and none in the body', async () => {
+      const { body, references, text } = await read(`
+        <div class="section"><h2>Methods</h2><p>How it was done.</p>
+          <div class="section ref-list"><h3>Methods references</h3><ol><li>3. Poe E. A methods work. 2019. <a href="/lookup/external-ref?access_num=31774959&amp;link_type=MED">PubMed</a></li></ol></div>
+          <p>The methods go on.</p>
+        </div>
+        <div class="section ref-list"><ol><li>4. Moe M. A protocol work. 2018. <a href="/lookup/external-ref?access_num=10.1000/link.4&amp;link_type=DOI">CrossRef</a></li></ol></div>
+        <div class="section"><h2>Figure legends</h2><p>What the figures show.</p></div>
+        <div class="pane"><h2>Subject Area</h2><p>Biology.</p></div>`);
+      expect(references).toEqual([
+        { label: '3', pmid: '31774959', text: 'Poe E. A methods work. 2019.' },
+        { doi: '10.1000/link.4', label: '4', text: 'Moe M. A protocol work. 2018.' },
+      ]);
+      expect(body).toEqual([
+        ['Introduction', []],
+        ['Methods', []],
+        ['Figure legends', []],
+      ]);
+      expect(text).toContain('The methods go on.');
+      expect(text).not.toMatch(/Poe E|Moe M|Methods references/);
+    });
+
+    it.each([
+      ['PLOS', `<ol class="references">${items}</ol>`],
+      ['Springer Nature', `<ol class="c-article-references">${items}</ol>`],
+      ['Frontiers', `<ul class="References">${items}</ul>`],
+      ['F1000', `<div class="section ref-list"><ul>${items}</ul></div>`],
+      [
+        'Cambridge',
+        `<div class="circle-list" id="references-list">${ENTRIES.map((entry, i) => `<div class="circle-list__item" id="ref${i}">${entry}</div>`).join('')}</div>`,
+      ],
+      [
+        'Copernicus',
+        `<div id="section12" class="ref-list sec">${ENTRIES.map((entry) => `<p class="ref">${entry}</p>`).join('')}</div>`,
+      ],
+      ['a DPUB-ARIA role', `<div role="doc-bibliography"><ol>${items}</ol></div>`],
+    ])('knows a list with no heading by the name %s gives it', async (_, list) => {
+      const { references, text } = await read(`<h2>Discussion</h2><p>What it means.</p>${list}`);
+      expect(references.map((r) => r.text)).toEqual(ENTRIES);
+      expect(text).toContain('What it means.');
+      expect(text).not.toContain('Roe R.');
+    });
+
+    it('knows a list under a heading in another language by the name its box or the list has', async () => {
+      const boxed = await read(
+        `<section class="item references"><h2 class="label">Citas</h2><div class="value">${ENTRIES.map((entry) => `<p>${entry}</p>`).join('')}</div></section>`,
+      );
+      const bare = await read(`<h2>Literatur</h2><div><ol class="references">${items}</ol></div>`);
+      for (const { body, references } of [boxed, bare]) {
+        expect(references.map((r) => r.text)).toEqual(ENTRIES);
+        expect(body).toEqual([['Introduction', []]]);
+      }
+    });
+
+    it('reads a reference list titled as one inside a body section, and keeps the text after it', async () => {
+      const { body, references, text } = await read(
+        `<h2>Protocol</h2><p>First steps.</p><h3>References</h3><ol>${items}</ol><p>Last steps.</p><h3>Notes on dosing</h3><p>Doses.</p><h2>Discussion</h2><p>What it means.</p>`,
+      );
+      expect(references.map((r) => r.text)).toEqual(ENTRIES);
+      expect(body).toEqual([
+        ['Introduction', []],
+        ['Protocol', ['Notes on dosing']],
+        ['Discussion', []],
+      ]);
+      expect(text).toContain('Last steps.');
+    });
+
+    it('reads every list a marked box holds', async () => {
+      const { labels } = await read(
+        '<div class="references"><h2>Works consulted</h2><p>Primary</p><ol><li>1. Roe R. A diary, kept 1901.</li></ol><h3>Secondary</h3><ol><li>1. Doe J. On diaries. 2001.</li><li>2. Poe E. On more diaries. 2002.</li></ol></div>',
+      );
+      expect(labels).toEqual(['1', '1', '2']);
+    });
+
+    it('keeps the sections between two lists of a page with no section boxes', async () => {
+      const { body, references } = await read(
+        `<ol class="references"><li>${ENTRIES[0]}</li></ol><h2>Commentary</h2><p>A reply.</p><ol class="references"><li>${ENTRIES[1]}</li></ol><h2>Subject areas</h2><p>Biology.</p>`,
+      );
+      expect(references.map((r) => r.text)).toEqual(ENTRIES);
+      expect(body.map(([title]) => title)).toEqual(['Introduction', 'Commentary']);
+    });
+
+    it('drops what follows a list with no heading met in a subsection, as after a headed one', async () => {
+      const { body, references } = await read(
+        `<h2>Discussion</h2><p>Meaning.</p><h3>Limits</h3><p>Few.</p><ol class="references">${items}</ol><h2>Subject areas</h2><p>Biology.</p><h2>Funding</h2><p>None.</p>`,
+      );
+      expect(references).toHaveLength(2);
+      expect(body).toEqual([
+        ['Introduction', []],
+        ['Discussion', ['Limits']],
+      ]);
+    });
+
+    it('keeps the numbered notes set after the list, each under its number, as footnotes', async () => {
+      const document = await parse(
+        page(`<h2>Introdução</h2><p>${PROSE}</p>
+          <div class="articleSection"><h2>Referências</h2><ul class="refList">${items}</ul></div>
+          <div><h2>Notas</h2><div><h2><sup><strong>1</strong></sup></h2><div>O termo é <i>recente</i>.</div></div>
+          <div><h2><sup><strong>2</strong></sup></h2><div>Ver o prólogo.</div></div></div>
+          <h2>Mais lidos</h2><p>Outro artigo.</p>`),
+      );
+      expect(document.footnotes).toEqual([
+        { label: '1', text: 'O termo é *recente*.' },
+        { label: '2', text: 'Ver o prólogo.' },
+      ]);
+      expect(document.body.map((s) => s.title)).toEqual(['Introdução']);
+    });
+
+    it('keeps the text of a review that sets the work it reviews, marked as a reference list, before it', async () => {
+      const document = await parse(
+        page(`<div id="references" class="section clearfix"><div class="reference">${ENTRIES[0]}</div></div>
+          <div id="text" class="section"><h2>Texte intégral</h2><p>${PROSE}</p></div>
+          <div id="authors" class="section"><h2>Auteur</h2><p>Jane Doe</p></div>
+          <div class="tools"><h2>Partager</h2><p>Par courriel.</p></div>`),
+      );
+      expect(document.references.map((r) => r.text)).toEqual([ENTRIES[0]]);
+      expect(document.body.map((s) => s.title)).toEqual(['Texte intégral']);
+    });
+
+    it('finds marked lists in time linear in how many there are and how deep they nest', async () => {
+      await expectLinear(
+        (n) =>
+          page(
+            `<h2>Notes</h2><p>${PROSE}</p>${'<p>A note.</p><ol class="references"><li>Roe R. A cited work. 2020.</li></ol>'.repeat(n)}`,
+          ),
+        (html) => parseHtml(html),
+        { from: 500, to: 8000 },
+      );
+      await expectLinear(
+        (n) =>
+          page(
+            `<h2>Notes</h2><p>${PROSE}</p>${`${'<div class="references">'.repeat(200)}short${'</div>'.repeat(200)}`.repeat(n)}`,
+          ),
+        (html) => parseHtml(html),
+        { from: 5, to: 80 },
+      );
+    });
+
+    it.each([
+      ['an ordinary list', `<h2>Results</h2><ul>${items}</ul>`],
+      ['further reading', `<h2>Results</h2><p>Ours.</p><h3>Further reading</h3><ul>${items}</ul>`],
+      [
+        'recommended articles',
+        `<h2>Results</h2><p>Ours.</p><h3>Recommended articles</h3><ul class="references">${items}</ul>`,
+      ],
+      [
+        'the paper’s own links',
+        '<h2>Results</h2><p>Ours.</p><ul class="references"><li><a href="/data">Roe R. deposited data and code for this work</a></li></ul>',
+      ],
+      [
+        'a region named for having references',
+        `<h2>Results</h2><div class="has-references">${ENTRIES.map((entry) => `<p>${entry}</p>`).join('')}</div>`,
+      ],
+    ])('leaves %s in the body', async (_, main) => {
+      const { references, text } = await read(main);
+      expect(references).toEqual([]);
+      expect(text).toContain('Roe R.');
+    });
+  });
+
+  it('keeps the parts of a citation a page sets outside its <cite>, and the space before a DOI', async () => {
+    const document = await parse(
+      page(`<h2>Introduction</h2><p>${PROSE}</p><div class="section ref-list"><h2>References</h2><ol class="cit-list">
+        <li><span class="ref-label ref-label-empty"></span><a class="rev-xref-ref" href="#xref-ref-1-1">↵</a><div class="cit ref-cit"><div class="cit-metadata"><ol class="cit-auth-list"><li><span class="cit-auth"><span class="cit-name-surname">Roe</span> <span class="cit-name-given-names">RA</span></span>, </li><li><span class="cit-auth"><span class="cit-name-surname">Doe</span> <span class="cit-name-given-names">J</span></span>, <span class="cit-etal">et al.</span></li></ol><cite> (<span>2019</span>) <span>A cited work</span>. <abbr>J Tests</abbr> 5: 1–9.<span class="cit-pub-id-sep"> </span><span class="cit-pub-id">doi:10.1000/xyz</span></cite></div><div class="cit-extra"><a href="/lookup/external-ref?access_num=10.1000/xyz&amp;link_type=DOI">CrossRef</a><a href="{openurl}?q">OpenUrl</a></div></div></li>
+        <li><span class="label">2.</span> Poe E. <cite>A History of Tests</cite>. Baltimore; 1845. <a href="https://scholar.google.com/x">https://scholar.google.com/x</a></li>
+      </ol></div>`),
+    );
+    expect(document.references.map(({ label, text }) => [label, text])).toEqual([
+      [undefined, 'Roe RA, Doe J, et al. (2019) A cited work. J Tests 5: 1–9. doi:10.1000/xyz'],
+      ['2', 'Poe E. A History of Tests. Baltimore; 1845.'],
+    ]);
   });
 
   it('reads the identifiers a Highwire page links through its own resolver', async () => {

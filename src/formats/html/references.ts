@@ -11,6 +11,7 @@ import {
   childNodes,
   isElement,
   resolveUrl,
+  TEXT_NODE,
   tagOf,
   textOfElement,
 } from '../../html/dom.js';
@@ -21,7 +22,7 @@ import { trimTrailing } from '../../model/trailing.js';
 import { collapseInline } from '../../render/inline.js';
 import { isLinkList, LINK_LABEL } from './blocks.js';
 import { type HtmlContext, isFurniture, nameTokens } from './context.js';
-import { inlineMarkdown, safeDecode } from './inline.js';
+import { BACK_LINK, inlineMarkdown, safeDecode } from './inline.js';
 import { textLength } from './subtree.js';
 
 /** Class tokens of an element holding an entry's printed number. */
@@ -29,25 +30,95 @@ const LABEL_TOKENS = new Set(['label', 'order', 'number', 'counter', 'num']);
 /** Class tokens of an element holding the citation itself. */
 const TEXT_TOKENS = new Set(['citation', 'cite', 'content', 'text', 'mixed']);
 
-/** The entry elements of a reference list among `nodes`. */
-function entries(nodes: Node[], ctx: HtmlContext): Element[] {
-  const elements = nodes.filter(isElement).filter((el) => !isFurniture(el));
-  const lists = elements.flatMap((el) =>
-    ['ul', 'ol'].includes(tagOf(el)) ? [el] : Array.from(el.querySelectorAll('ul, ol')),
-  );
-  const longest = lists
-    .filter((list) => !list.parentElement?.closest('li'))
-    .map((list) =>
-      childElements(list).filter((child) => tagOf(child) === 'li' && !isLinkList(child, ctx)),
+/** Elements a publisher marks as a reference list. */
+const LIST_TAGS: ReadonlySet<string> = new Set(['div', 'ol', 'section', 'ul']);
+
+/**
+ * A class or ID that names a reference list, as its word tokens: `ref-list` (Highwire,
+ * F1000, Copernicus), `references` (PLOS, OJS), `References` (Frontiers),
+ * `c-article-references` (Springer Nature), `references-list` (Cambridge). The name ends
+ * there, but for a number (`ref-list-1`): `References__item` is a part of a list.
+ */
+const LIST_NAME = /(?:^| )(?:ref(?:erences?)? list|references|bibliography)(?: \d+)?$/;
+
+/** A name that says a region has references or shows them, not that it is the list: `has-references`. */
+const ABOUT_LIST = /(?:^| )(?:has|hide|in|jump|no|show|to|toggle|view|with|without) /;
+
+/** Longest text an element can have and be too short for a reference. */
+const SHORT_TEXT = 20;
+
+/**
+ * True for an element the page marks as a reference list by a class, its ID, or the
+ * DPUB-ARIA role, and that holds more than links (a menu of in-page jumps has the name
+ * too).
+ */
+export function isReferenceBox(element: Element, ctx: HtmlContext): boolean {
+  if (!LIST_TAGS.has(tagOf(element))) return false;
+  const names = [...element.classList, element.getAttribute('id') ?? ''];
+  const named = names.some((name) => {
+    const words = nameTokens(name).join(' ');
+    return LIST_NAME.test(words) && !ABOUT_LIST.test(words);
+  });
+  if (!named && element.getAttribute('role') !== 'doc-bibliography') return false;
+  return textLength(element, ctx) > SHORT_TEXT && !isLinkList(element, ctx);
+}
+
+/** One reference list of a page. */
+export interface ReferenceList {
+  /** The page marks it as one, so every list in it holds entries; else only its longest does. */
+  marked: boolean;
+  nodes: Node[];
+}
+
+/** A `<ul>` or `<ol>` and its items that hold more than links. */
+interface ItemList {
+  items: Element[];
+  list: Element;
+}
+
+/** The outermost lists among `nodes` that have such items. */
+function itemLists(nodes: Node[], ctx: HtmlContext): ItemList[] {
+  return nodes
+    .filter(isElement)
+    .filter((el) => !isFurniture(el))
+    .flatMap((el) =>
+      ['ul', 'ol'].includes(tagOf(el)) ? [el] : Array.from(el.querySelectorAll('ul, ol')),
     )
-    .sort((a, b) => b.length - a.length)[0];
-  if (longest && longest.length > 0) return longest;
+    .filter((list) => !list.parentElement?.closest('li'))
+    .map((list) => ({
+      items: childElements(list).filter(
+        (child) => tagOf(child) === 'li' && !isLinkList(child, ctx),
+      ),
+      list,
+    }))
+    .filter(({ items }) => items.length > 0);
+}
+
+/** The list with the most items, the first of those that tie. */
+function mostItems(lists: ItemList[]): ItemList | undefined {
+  return lists.toSorted((a, b) => b.items.length - a.items.length)[0];
+}
+
+/** The longest `<ul>` or `<ol>` list among `nodes`, where an unmarked section's entries are. */
+export function longestList(nodes: Node[], ctx: HtmlContext): Element | undefined {
+  return mostItems(itemLists(nodes, ctx))?.list;
+}
+
+/** The entry elements of a reference list. */
+function entries({ marked, nodes }: ReferenceList, ctx: HtmlContext): Element[] {
+  const lists = itemLists(nodes, ctx);
+  if (marked && lists.length > 0) return lists.flatMap(({ items }) => items);
+  const longest = mostItems(lists);
+  if (longest) return longest.items;
+  const elements = nodes.filter(isElement).filter((el) => !isFurniture(el));
   // No list: entries are repeated siblings (`<div class="ref">`, `<p>`), found under the deepest wrapper holding them.
   let level = elements;
   while (level.length === 1 && level[0] && childElements(level[0]).length > 0)
     level = childElements(level[0]);
   return sameShape(
-    level.filter((el) => !isFurniture(el) && !isLinkList(el, ctx) && textLength(el, ctx) > 20),
+    level.filter(
+      (el) => !isFurniture(el) && !isLinkList(el, ctx) && textLength(el, ctx) > SHORT_TEXT,
+    ),
   );
 }
 
@@ -74,28 +145,64 @@ function labelOf(entry: Element, labelEl: Element | undefined): string | undefin
   return printed.replace(/^\[|[\].)]$|\.$/g, '').trim() || undefined;
 }
 
+/** Elements an entry is laid out with, read through to the citation inside. */
+const LAYOUT_TAGS: ReadonlySet<string> = new Set(['div', 'li', 'ol', 'p', 'ul']);
+
+/** True for a part of an entry that is not its citation: its label, a lookup link or a list of them, a back link, or furniture. */
+function isBesideCitation(part: Element, labelEl: Element | undefined, ctx: HtmlContext): boolean {
+  if (part === labelEl || isFurniture(part)) return true;
+  if (textLength(part, ctx) === 0) return false;
+  if (tagOf(part) === 'a') {
+    const text = textOfElement(part);
+    if (LINK_LABEL.test(text) || BACK_LINK.test(text)) return true;
+    return /\bscholar\.google\./i.test(part.getAttribute('href') ?? '');
+  }
+  return isLinkList(part, ctx);
+}
+
+/**
+ * The element holding the citation a `<cite>` is in. HTML's `<cite>` is the title of a
+ * work, and Highwire's leaves out the authors of an unnumbered entry, so it is the
+ * outermost element, up to the entry, with words of the citation beside the `<cite>`.
+ */
+function citationAround(
+  cite: Element,
+  entry: Element,
+  labelEl: Element | undefined,
+  ctx: HtmlContext,
+): Element {
+  const hasWords = (node: Node) =>
+    isElement(node)
+      ? textLength(node, ctx) > 0 && !isBesideCitation(node, labelEl, ctx)
+      : node.nodeType === TEXT_NODE && /[\p{L}\p{N}]/u.test(node.textContent ?? '');
+  let around = cite;
+  for (let el = cite; el !== entry && el.parentElement; el = el.parentElement) {
+    if (childNodes(el.parentElement).some((node) => node !== el && hasWords(node)))
+      around = el.parentElement;
+  }
+  return around;
+}
+
 /** Inline Markdown of an entry's citation: its text element when it has one, else the entry without label and link lists. */
 function citationText(entry: Element, labelEl: Element | undefined, ctx: HtmlContext): string {
-  const textEl =
-    entry.querySelector('cite') ??
-    Array.from(entry.querySelectorAll('*')).find(
-      (el) =>
-        nameTokens(el.getAttribute('class')).some((t) => TEXT_TOKENS.has(t)) &&
-        !isLinkList(el, ctx) &&
-        textLength(el, ctx) > 20,
-    );
-  const nodes = textEl ? childNodes(textEl) : childNodes(entry).filter((node) => node !== labelEl);
-  const kept = nodes.filter(
-    (node) =>
-      !isElement(node) ||
-      !(
-        isFurniture(node) ||
-        node === labelEl ||
-        isLinkList(node, ctx) ||
-        (tagOf(node) === 'a' && LINK_LABEL.test(textOfElement(node)))
-      ),
-  );
-  const markdown = collapseInline(inlineMarkdown(kept, ctx).replace(/\[\s*\]|\(\s*\)/g, ' '));
+  const cite = entry.querySelector('cite');
+  const textEl = cite
+    ? citationAround(cite, entry, labelEl, ctx)
+    : Array.from(entry.querySelectorAll('*')).find(
+        (el) =>
+          nameTokens(el.getAttribute('class')).some((t) => TEXT_TOKENS.has(t)) &&
+          !isLinkList(el, ctx) &&
+          textLength(el, ctx) > SHORT_TEXT,
+      );
+  const read = (element: Element): string =>
+    childNodes(element)
+      .map((node) => {
+        if (!isElement(node)) return inlineMarkdown([node], ctx);
+        if (isBesideCitation(node, labelEl, ctx)) return '';
+        return LAYOUT_TAGS.has(tagOf(node)) ? ` ${read(node)} ` : inlineMarkdown([node], ctx);
+      })
+      .join('');
+  const markdown = collapseInline(read(textEl ?? entry).replace(/\[\s*\]|\(\s*\)/g, ' '));
   return trimTrailing(markdown, /[\s|,;]/);
 }
 
@@ -111,13 +218,13 @@ const LOOKUP_LINK =
   /scholar\.google|pubmed|ncbi\.nlm\.nih\.gov|crossref\.org|doi\.org|\/lookup\/(?:external-ref|google-scholar)\b|(?:\{|%7B)openurl(?:\}|%7D)/i;
 
 /**
- * References from a page's reference lists, each given as its nodes, in page order. An
- * entry whose label and text repeat an earlier one is a second copy of the list.
+ * References from a page's reference lists, given in page order. An entry whose label and
+ * text repeat an earlier one is a second copy of the list.
  */
-export function extractReferences(lists: Node[][], ctx: HtmlContext): Reference[] {
+export function extractReferences(lists: ReferenceList[], ctx: HtmlContext): Reference[] {
   const seen = new Set<string>();
   return lists
-    .flatMap((nodes) => readList(nodes, ctx))
+    .flatMap((list) => readList(list, ctx))
     .filter(({ label = '', text }) => {
       const key = `${label}\n${text}`;
       if (seen.has(key)) return false;
@@ -127,8 +234,8 @@ export function extractReferences(lists: Node[][], ctx: HtmlContext): Reference[
 }
 
 /** The entries of one reference list. */
-function readList(nodes: Node[], ctx: HtmlContext): Reference[] {
-  return entries(nodes, ctx).flatMap((entry) => {
+function readList(list: ReferenceList, ctx: HtmlContext): Reference[] {
+  return entries(list, ctx).flatMap((entry) => {
     const labelEl = Array.from(entry.querySelectorAll('*')).find((el) =>
       nameTokens(el.getAttribute('class')).some((t) => LABEL_TOKENS.has(t)),
     );

@@ -1,0 +1,26 @@
+{
+  "why": "Life Science Alliance, a journal on Highwire's platform (bioRxiv and medRxiv's), with unnumbered author-year references: Highwire sets each entry's authors in an <ol class=\"cit-auth-list\"> beside the <cite>, so the 50 entries read as '(2019) Subtype-specific…' with no author to match an in-text 'Assi et al, 2019'. Pins the authors, the space before a DOI, and the page's 12 div.fig as 6 figures and 6 supplementary figures.",
+  "title": "Chromatin priming elements direct tissue-specific gene activity before hematopoietic specification",
+  "quality": "partial",
+  "abstractKinds": ["main"],
+  "sectionTitles": [
+    "Introduction",
+    "Results",
+    "Molecular features of primed enhancer elements",
+    "Discussion",
+    "Materials and Methods",
+    "Network analysis",
+    "Data Availability",
+    "Acknowledgements"
+  ],
+  "tables": 0,
+  "figures": 6,
+  "references": 50,
+  "referenceIdentifiers": { "doi": 49, "pmid": 19 },
+  "warnings": ["structure-inferred"],
+  "contains": [
+    "Assi SA, Imperato MR, Coleman DJL, Pickin A, Potluri S, Ptasinska A, Chin PS, Blair H, Cauchy P, James SR, et al. (2019) Subtype-specific regulatory network rewiring in acute myeloid leukemia. Nat Genet 51: 151–162. doi:10.1038/s41588-018-0270-1",
+    "**Figure S1.** **Identification of primed enhancer elements (related to Fig 1).**"
+  ],
+  "notContains": ["OpenUrl", "162.doi:", "View ORCID Profile"]
+}

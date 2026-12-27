@@ -1,0 +1,24 @@
+{
+  "id": "copernicus-acp-24-123-2024",
+  "format": "html",
+  "flavor": "acp.copernicus.org",
+  "title": "Particulate-bound alkyl nitrate pollution and formation mechanisms in Beijing, China",
+  "identifiers": {
+    "doi": "10.5194/acp-24-123-2024"
+  },
+  "url": "https://acp.copernicus.org/articles/24/123/2024/",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Yang J, Lei G, Zhu J, Wu Y, Liu C, Hu K, et al. Particulate-bound alkyl nitrate pollution and formation mechanisms in Beijing, China. Atmospheric Chemistry and Physics. 2024;24(1):123-136. doi:10.5194/acp-24-123-2024",
+  "features": [
+    "page-furniture",
+    "figures",
+    "table-graphic-only",
+    "research-article",
+    "nested-sections"
+  ],
+  "notes": "Copernicus heads its sections with <div class=\"h1\"> in a wrapper of its own and sets their content in <div class=\"hide-on-mobile-soft\">; subsection headings are <h2> and <h3>. The one table is an image."
+}

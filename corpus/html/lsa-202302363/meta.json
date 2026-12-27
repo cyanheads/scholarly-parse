@@ -1,0 +1,24 @@
+{
+  "id": "lsa-202302363",
+  "format": "html",
+  "flavor": "life-science-alliance.org",
+  "title": "Chromatin priming elements direct tissue-specific gene activity before hematopoietic specification",
+  "identifiers": {
+    "doi": "10.26508/lsa.202302363"
+  },
+  "url": "https://www.life-science-alliance.org/content/7/2/e202302363",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Maytum A, Edginton-White B, Keane P, Cockerill PN, Cazier JB, Bonifer C. Chromatin priming elements direct tissue-specific gene activity before hematopoietic specification. Life Science Alliance. 2023;7(2):e202302363. doi:10.26508/lsa.202302363",
+  "features": [
+    "page-furniture",
+    "figures",
+    "supplementary-material",
+    "research-article",
+    "acknowledgments"
+  ],
+  "notes": "A Highwire journal page with unnumbered references: each entry's authors sit in an <ol class=\"cit-auth-list\"> beside the <cite>, not in it."
+}

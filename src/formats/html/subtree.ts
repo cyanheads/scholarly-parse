@@ -80,6 +80,8 @@ export interface Below {
   firstMathScript?: Element | undefined;
   /** The first whose class names an equation number (`number`, `label`, `eqno`, `note`). */
   firstNumbered?: Element | undefined;
+  /** The highest level a heading with text has, and how many have it, counted to 2. */
+  headings?: { count: number; level: number };
   /** `<img>`s, counted to 2, the `<noscript>` copy after a lazily loaded one left out. */
   images: number;
   /** The {@link BELOW} kinds present. */
@@ -131,6 +133,13 @@ function readsAsCaption(element: Element, tag: string): boolean {
   );
 }
 
+/** Two counts of headings as one, of those at the higher level. */
+function topHeadings(a: Below['headings'], b: Below['headings']): Below['headings'] {
+  if (!a || !b) return a ?? b;
+  if (a.level !== b.level) return a.level < b.level ? a : b;
+  return { count: Math.min(2, a.count + b.count), level: a.level };
+}
+
 /** What sits below `element`, as selector queries from it would find. */
 export function below(element: Element, ctx: HtmlContext): Below {
   const known = ctx.subtrees.below.get(element);
@@ -143,6 +152,10 @@ export function below(element: Element, ctx: HtmlContext): Below {
     if (tag !== 'noscript' || facts.images === 0)
       facts.images = Math.min(2, facts.images + (tag === 'img' ? 1 : 0) + (inner?.images ?? 0));
     facts.tables = Math.min(2, facts.tables + (tag === 'table' ? 1 : 0) + (inner?.tables ?? 0));
+    const level = Number(/^h([1-6])$/.exec(tag)?.[1]);
+    const own = level && textLength(child, ctx) > 0 ? { count: 1, level } : inner?.headings;
+    const headings = topHeadings(facts.headings, own);
+    if (headings) facts.headings = headings;
     facts.firstImage ??= tag === 'img' ? child : inner?.firstImage;
     facts.firstMath ??= tag === 'math' ? child : inner?.firstMath;
     facts.firstMathScript ??=

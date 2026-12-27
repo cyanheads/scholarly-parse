@@ -13,20 +13,24 @@ import { normalizeOrcid, normalizePmcid, normalizePmid } from '../../model/ident
 import { escapeInline } from '../../render/escape.js';
 import { joinInlineSeams } from '../../render/inline.js';
 
-/** One `<meta>` tag: lowercased `name` (or `property`) and its content. */
-interface MetaTag {
+/** One `<meta>` tag: lowercased `name` (or `property`), its content, and the language it declares. */
+export interface MetaTag {
   content: string;
+  language?: string | undefined;
   name: string;
 }
 
 /** Every named `<meta>` tag with content, in document order. */
 export function readMetaTags(document: Document): MetaTag[] {
   return Array.from(document.querySelectorAll('meta')).flatMap((meta) => {
+    // Digital Commons writes the Highwire names with its own prefix: `bepress_citation_title`.
     const name = (meta.getAttribute('name') ?? meta.getAttribute('property') ?? '')
       .trim()
-      .toLowerCase();
+      .toLowerCase()
+      .replace(/^bepress_(?=citation_)/, '');
     const content = meta.getAttribute('content')?.replace(/\s+/g, ' ').trim();
-    return name && content ? [{ content, name }] : [];
+    const language = meta.getAttribute('xml:lang') || meta.getAttribute('lang') || undefined;
+    return name && content ? [{ content, language, name }] : [];
   });
 }
 
@@ -173,10 +177,7 @@ export function extractMetadata(
       !/^https?:\/\//.test(value) &&
       /licen[cs]|creative\s*commons|\bcc[\s-]?by\b|\bcc0\b|public domain/i.test(value),
   );
-  const language =
-    first(tags, 'citation_language', 'dc.language') ??
-    document.documentElement?.getAttribute('lang') ??
-    undefined;
+  const language = languageTag(tags) ?? document.documentElement?.getAttribute('lang') ?? undefined;
   const published = parseDate(
     first(
       tags,
@@ -221,9 +222,31 @@ function optional<K extends string>(
   return (value ? { [key]: value } : {}) as { [P in K]?: string };
 }
 
-/** The abstract the tags carry, for a page whose body has no abstract section. */
-export function metaAbstract(tags: MetaTag[]): string | undefined {
-  return first(tags, 'citation_abstract', 'dc.description', 'dcterms.abstract');
+/** True for a page whose tags call it the article's cover page (Digital Commons'): it holds no article text. */
+export function isCoverPage(tags: MetaTag[]): boolean {
+  return first(tags, 'bepress_is_article_cover_page') === '1';
+}
+
+/** The tags holding an abstract, those of the name that states it best first. */
+export function abstractTags(tags: MetaTag[]): MetaTag[] {
+  return ['citation_abstract', 'dc.description', 'dcterms.abstract'].flatMap((name) =>
+    tags.filter((tag) => tag.name === name),
+  );
+}
+
+/** The article's language as the tags declare it; the page's own can be the site's. */
+export function languageTag(tags: MetaTag[]): string | undefined {
+  return first(tags, 'citation_language', 'dc.language');
+}
+
+/** The language a BCP 47 tag, or a locale such as `es_ES`, opens with, lowercased. */
+export function primaryLanguage(tag: string): string {
+  return tag.toLowerCase().split(/[-_]/, 1)[0] ?? '';
+}
+
+/** True when both are given and name one language, whatever region or script they add. */
+export function sameLanguage(a: string | undefined, b: string | undefined): boolean {
+  return a !== undefined && b !== undefined && primaryLanguage(a) === primaryLanguage(b);
 }
 
 /**

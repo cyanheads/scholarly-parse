@@ -39,7 +39,7 @@ Yes
 
 ## Footnotes
 
-- ↵\* Co-first authors
+- \* Co-first authors
 - Creation of Main Figure 3; Supplementary Figures and Tables updated.
 
 ## Data Availability

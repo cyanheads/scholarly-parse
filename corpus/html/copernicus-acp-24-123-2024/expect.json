@@ -1,0 +1,30 @@
+{
+  "why": "A Copernicus full-text page read as an abstract with no body: each section's heading is a <div class=\"h1\"> alone in a wrapper, and its content sits in a <div class=\"hide-on-mobile-soft\">, whose word 'hide' dropped it as furniture. Pins the 4 numbered sections with their 14 lower headings, the 7 figures (7 div.fig), the one table (published as an image), and the 75 p.ref entries, headed by another <div class=\"h1\">. Disclaimer, Financial support, and Review statement are back matter, set among the declarations in page order.",
+  "title": "Particulate-bound alkyl nitrate pollution and formation mechanisms in Beijing, China",
+  "quality": "partial",
+  "abstractKinds": ["main"],
+  "abstractStartsWith": "Fine particulate matter",
+  "sectionTitles": [
+    "Introduction",
+    "Materials and methods",
+    "Sampling period and location",
+    "Data analysis",
+    "Results and discussion",
+    "Concentrations and compositions",
+    "Contributions of particulate-bound *n*-alkyl nitrates to haze pollution",
+    "Summary",
+    "Data availability",
+    "Acknowledgements"
+  ],
+  "tables": 1,
+  "figures": 7,
+  "references": 75,
+  "referenceIdentifiers": { "doi": 75 },
+  "warnings": ["table-unextractable", "structure-inferred"],
+  "contains": [
+    "Air pollution problems in China are complex",
+    "#### 3.1.1 Concentrations and compositions",
+    "**Figure 7.**"
+  ],
+  "notContains": ["How to cite", "Network problems", "BibTeX"]
+}

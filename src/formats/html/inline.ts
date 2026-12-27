@@ -165,6 +165,9 @@ function isInPageLink(link: Element, ctx: HtmlContext): boolean {
   return hash === 0 || ctx.elementIds.has(safeDecode(href.slice(hash + 1)));
 }
 
+/** The text of a link from a note or a reference back to where the article cites it: an arrow. */
+export const BACK_LINK = /^[↵↩↑^]\uFE0E?$/;
+
 /** A percent-encoded URL or URL part decoded; unchanged when its encoding is malformed. */
 export function safeDecode(value: string): string {
   try {
@@ -249,8 +252,9 @@ function inlineNode(node: Node, ctx: HtmlContext, inTex: boolean): string {
     }
     case 'a': {
       const href = node.getAttribute('href') ?? '';
-      // Cross-references and citations point inside the page; they read as printed.
-      if (!href || isInPageLink(node, ctx)) return inner();
+      // Cross-references and citations point inside the page; they read as printed. An arrow back from a note is page furniture.
+      if (!href || isInPageLink(node, ctx))
+        return BACK_LINK.test(textOfElement(node)) ? '' : inner();
       return link(inner(), resolveUrl(href, ctx.baseUrl));
     }
     case 'code':

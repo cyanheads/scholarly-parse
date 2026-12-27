@@ -169,7 +169,7 @@ function renderBlock(element: Element, ctx: HtmlContext): Block[] {
   }
   const kind = floatKind(element, ctx);
   if (kind === 'table') return [tableBlock(element, ctx)];
-  if (kind === 'figure') return [figureBlock(element, ctx)];
+  if (kind === 'figure') return figureBlocks(element, ctx);
   if (kind === 'supplement') return [supplementBlock(element, ctx)];
   const tag = tagOf(element);
   if (tag === 'hr') return [];
@@ -352,6 +352,8 @@ interface CaptionPieces {
 
 type PieceRole = keyof CaptionPieces;
 
+const NO_PANELS: ReadonlySet<Element> = new Set();
+
 function roleOf(element: Element): PieceRole | undefined {
   const tokens = nameTokens(element.getAttribute('class'));
   if (tokens.some((t) => NOTE_TOKENS.has(t))) return 'notes';
@@ -373,6 +375,7 @@ function captionPieces(
   container: Element,
   content: Element | undefined,
   ctx: HtmlContext,
+  panels: ReadonlySet<Element> = NO_PANELS,
 ): CaptionPieces {
   const pieces: CaptionPieces = { caption: [], notes: [] };
   // The elements between the container and its content, so each is known at a glance.
@@ -392,6 +395,10 @@ function captionPieces(
     for (const node of childNodes(element)) {
       if (!isElement(node)) {
         run.push(node);
+        continue;
+      }
+      if (panels.has(node)) {
+        flushInline(inherited);
         continue;
       }
       if (node === content) {
@@ -454,27 +461,74 @@ function imageOf(container: Element): Element | undefined {
   return container.querySelector('img') ?? undefined;
 }
 
-/** The address of every image a figure is published as, in one walk: furniture and formulas in its caption left out. */
-function figureHrefs(container: Element, ctx: HtmlContext): string[] {
+/** The images a figure is published as, in one walk: furniture, formulas in its caption, and its panels left out. */
+function figureImages(
+  container: Element,
+  panels: ReadonlySet<Element>,
+  ctx: HtmlContext,
+): { hrefs: string[]; images: Element[] } {
   const hrefs = new Set<string>();
+  const images: Element[] = [];
   const collect = (element: Element) => {
     for (const child of childElements(element)) {
-      if (isFurniture(child)) continue;
-      const href =
-        tagOf(child) === 'img' && !formulaContainer(child) ? imageHref(child, ctx) : undefined;
-      if (href) hrefs.add(href);
+      if (isFurniture(child) || panels.has(child)) continue;
+      if (tagOf(child) === 'img' && !formulaContainer(child)) {
+        images.push(child);
+        const href = imageHref(child, ctx);
+        if (href) hrefs.add(href);
+      }
       collect(child);
     }
   };
   collect(container);
-  return [...hrefs];
+  return { hrefs: [...hrefs], images };
 }
 
-function figureBlock(container: Element, ctx: HtmlContext): FigureBlock {
-  const image = imageOf(container);
-  const pieces = captionPieces(container, image, ctx);
+/**
+ * The panels of a `<figure>`: each `<figure>` with a caption of its own inside it, through
+ * any without one. A panel's own panels are its own.
+ */
+function captionedPanels(figure: Element, ctx: HtmlContext): Element[] {
+  if (tagOf(figure) !== 'figure') return [];
+  const panels: Element[] = [];
+  const collect = (element: Element) => {
+    if (!(below(element, ctx).kinds & BELOW.figure)) return;
+    for (const child of childElements(element)) {
+      if (isFurniture(child)) continue;
+      const isPanel =
+        tagOf(child) === 'figure' &&
+        childElements(child).some((c) => tagOf(c) === 'figcaption' && textLength(c, ctx) > 0);
+      if (isPanel) panels.push(child);
+      else collect(child);
+    }
+  };
+  collect(figure);
+  return panels;
+}
+
+/**
+ * A figure and its captioned panels, in page order after it. A picture belongs to the
+ * innermost caption around it, so a panel's is that panel's alone, and a figure with
+ * neither a caption nor a picture of its own only sets its panels side by side, and they
+ * stand without it, as in the LaTeXML reader.
+ */
+function figureBlocks(container: Element, ctx: HtmlContext): Block[] {
+  const panels = captionedPanels(container, ctx);
+  const own = figureBlock(container, new Set(panels), ctx);
+  const inPanels = panels.flatMap((panel) => renderBlock(panel, ctx));
+  const onlyPanels = panels.length > 0 && !own.label && !own.caption && !own.href;
+  return onlyPanels ? inPanels : [own, ...inPanels];
+}
+
+function figureBlock(
+  container: Element,
+  panels: ReadonlySet<Element>,
+  ctx: HtmlContext,
+): FigureBlock {
+  const { hrefs, images } = figureImages(container, panels, ctx);
+  const image = panels.size > 0 ? images[0] : imageOf(container);
+  const pieces = captionPieces(container, image, ctx, panels);
   const { caption, label } = splitCaption([...pieces.caption, ...pieces.notes]);
-  const hrefs = figureHrefs(container, ctx);
   const href = hrefs[0] ?? imageHref(image, ctx);
   const rawAlt = image?.getAttribute('alt')?.replace(/\s+/g, ' ').trim();
   const alt =

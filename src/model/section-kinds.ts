@@ -19,11 +19,14 @@ const TITLE_KINDS: [RegExp, SectionKind][] = [
   ],
   // An ethics heading is a declaration only as a statement or approval: a trial protocol's "Ethics and dissemination" is main text.
   [
-    /^(competing|conflicts? of) interests?|^declaration|declarations?$|^fund(ing|er)|^author contributions|authorship contribution|^ethic(s|al) (statement|approval|declaration)|^ethics$|^compliance with ethic|^(informed )?consent (statement|for publication)|^institutional review board|^disclosure|^statements$/i,
+    /^(competing|conflicts? of) interests?|^declaration|declarations?$|^fund(ing|er)|^financial support$|^author contributions|^contributors$|authorship contribution|^ethic(s|al) (statement|approval|declaration)|^ethics$|^compliance with ethic|^((informed|patient) )?consent (statement|for publication)|^institutional review board|^disclosure|^statements$/i,
     'declarations',
   ],
-  // Wiley lists each author's ORCID iD under its own heading after the body.
-  [/^(foot|end)notes$|^notes$|^(disclaimer\/)?publisher[’']?s note|^orcid(?: ids?)?$/i, 'notes'],
+  // Wiley lists each author's ORCID iD under its own heading after the body; Copernicus names the editor and referees in a review statement.
+  [
+    /^(foot|end)notes$|^notes$|^disclaimer$|^(disclaimer\/)?publisher[’']?s note|^orcid(?: ids?)?$|^(peer[- ])?review statement$|^provenance and peer review$/i,
+    'notes',
+  ],
 ];
 
 /** The back-matter kind a heading names, or undefined for an ordinary body section. */
