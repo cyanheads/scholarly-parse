@@ -1,0 +1,13 @@
+{
+  "why": "The teaser figure is set with \\IEEEaftertitletext, not in a figure environment, so LaTeXML writes its picture and caption into an ltx_role_aftertitle note between the abstract and the first section. Both were dropped with the note. Pins the figure with its label, caption, and picture, and that the note's own mark and type name stay out. The source prints captions for Fig. 1 to Fig. 8 and TABLE I to TABLE XVI, and lists 58 references.",
+  "title": "Selection, Not Compression: Adaptive Context Management for Embodied Agents in Long-Horizon Manipulation",
+  "quality": "structured",
+  "abstractKinds": ["main"],
+  "figures": 8,
+  "references": 58,
+  "tables": 16,
+  "contains": [
+    "![Fig. 1](https://arxiv.org/html/2612.39037v1/fig1_1218.png)\n\n**Fig. 1.** **Overview of SKIM.** SKIM places selected multimodal history"
+  ],
+  "notContains": ["aftertitle"]
+}

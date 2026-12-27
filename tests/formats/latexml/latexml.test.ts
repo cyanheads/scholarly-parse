@@ -245,6 +245,389 @@ describe('sections and floats', () => {
     ]);
   });
 
+  describe('a figure’s pictures', () => {
+    const image = (src: string) => `<img src="${src}" class="ltx_graphics">`;
+    const caption = (tag: string, text: string) =>
+      `<figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_figure">${tag}: </span>${text}</figcaption>`;
+    /** A figure as LaTeXML writes one: its content in a flex box, its caption straight in the `<figure>`. */
+    const figure = (id: string, content: string, captioned = '') =>
+      `<figure id="${id}" class="ltx_figure"><div class="ltx_flex_figure">${content}</div>${captioned}</figure>`;
+
+    it('gives an image in a captioned panel to that panel only', async () => {
+      const document = await parse(
+        page(
+          figure(
+            'F1',
+            `${figure('F1.sf1', image('a.png'), caption('(a)', 'One.'))}
+            ${figure('F1.sf2', image('b.png'), caption('(b)', 'Two.'))}`,
+            caption('Figure 1', 'Both.'),
+          ),
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'Both.', id: 'F1', label: 'Figure 1', type: 'figure' },
+        { caption: 'One.', href: 'a.png', id: 'F1.sf1', label: '(a)', type: 'figure' },
+        { caption: 'Two.', href: 'b.png', id: 'F1.sf2', label: '(b)', type: 'figure' },
+      ]);
+    });
+
+    it('keeps the image beside captioned panels as the figure’s own', async () => {
+      const document = await parse(
+        page(
+          figure(
+            'F1',
+            `${figure('F1.sf1', image('a.png'), caption('(a)', 'One.'))}${image('legend.png')}`,
+            caption('Figure 1', 'Both.'),
+          ),
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'Both.', href: 'legend.png', id: 'F1', label: 'Figure 1', type: 'figure' },
+        { caption: 'One.', href: 'a.png', id: 'F1.sf1', label: '(a)', type: 'figure' },
+      ]);
+    });
+
+    it('reads panels inside a panel by the innermost caption around each', async () => {
+      const document = await parse(
+        page(
+          figure(
+            'F1',
+            `${figure(
+              'F1.fig1',
+              `${figure('F1.sf1', image('a.png'), caption('(a)', 'One.'))}
+              ${figure('F1.sf2', image('b.png'), caption('(b)', 'Two.'))}`,
+            )}
+            ${figure(
+              'F1.fig2',
+              `${figure('F1.fig3', image('c.png'))}${figure('F1.fig4', image('d.png'))}
+              ${figure('F1.sf3', image('e.png'), caption('(i)', 'Late.'))}`,
+              caption('(c)', 'Views.'),
+            )}`,
+            caption('Figure 1', 'All.'),
+          ),
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'All.', id: 'F1', label: 'Figure 1', type: 'figure' },
+        { caption: 'One.', href: 'a.png', id: 'F1.sf1', label: '(a)', type: 'figure' },
+        { caption: 'Two.', href: 'b.png', id: 'F1.sf2', label: '(b)', type: 'figure' },
+        { caption: 'Views.', href: 'c.png', id: 'F1.fig2', label: '(c)', type: 'figure' },
+        { href: 'd.png', id: 'F1.fig4', type: 'figure' },
+        { caption: 'Late.', href: 'e.png', id: 'F1.sf3', label: '(i)', type: 'figure' },
+      ]);
+    });
+
+    it('leaves out a figure that only sets captioned panels side by side', async () => {
+      const document = await parse(
+        page(
+          figure(
+            'F1',
+            `${figure('F1.fig1', image('a.png'), caption('Figure 1', 'One.'))}
+            ${figure('F1.fig2', image('b.png'), caption('Figure 2', 'Two.'))}`,
+          ),
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'One.', href: 'a.png', id: 'F1.fig1', label: 'Figure 1', type: 'figure' },
+        { caption: 'Two.', href: 'b.png', id: 'F1.fig2', label: 'Figure 2', type: 'figure' },
+      ]);
+    });
+
+    it('keeps every image set side by side in one figure or panel, in order', async () => {
+      const document = await parse(
+        page(
+          figure(
+            'F1',
+            `${image('a.png')}${image('b.png')}
+            ${figure('F1.sf1', image('c.png') + image('d.png'), caption('(c)', 'Pair.'))}
+            ${figure('F1.fig1', image('e.png') + image('f.png'))}`,
+            caption('Figure 1', 'All.'),
+          ),
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        {
+          caption: 'All.',
+          href: 'a.png',
+          hrefs: ['a.png', 'b.png'],
+          id: 'F1',
+          label: 'Figure 1',
+          type: 'figure',
+        },
+        {
+          caption: 'Pair.',
+          href: 'c.png',
+          hrefs: ['c.png', 'd.png'],
+          id: 'F1.sf1',
+          label: '(c)',
+          type: 'figure',
+        },
+        { href: 'e.png', hrefs: ['e.png', 'f.png'], id: 'F1.fig1', type: 'figure' },
+      ]);
+    });
+
+    it('keeps every table in a captioned panel, beside a picture or alone', async () => {
+      const tabular = (cell: string) =>
+        `<table class="ltx_tabular"><tbody><tr class="ltx_tr"><td class="ltx_td">${cell}</td></tr></tbody></table>`;
+      const document = await parse(
+        page(
+          figure(
+            'F1',
+            `${figure('F1.sf1', image('a.png') + tabular('A'), caption('(a)', 'One.'))}
+            ${figure('F1.sf2', tabular('B') + tabular('C'), caption('(b)', 'Two.'))}`,
+            caption('Figure 1', 'Both.'),
+          ),
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'Both.', id: 'F1', label: 'Figure 1', type: 'figure' },
+        { caption: 'One.', href: 'a.png', id: 'F1.sf1', label: '(a)', type: 'figure' },
+        { headerRows: 0, rows: [['A']], type: 'table' },
+        {
+          caption: 'Two.',
+          headerRows: 0,
+          id: 'F1.sf2',
+          label: '(b)',
+          rows: [['B']],
+          type: 'table',
+        },
+        { headerRows: 0, rows: [['C']], type: 'table' },
+      ]);
+    });
+
+    it('takes no description from the `alt` LaTeXML writes where the source has none', async () => {
+      const described = (alt: string) =>
+        page(`<figure id="F1" class="ltx_figure"><img src="a.png" alt="${alt}"></figure>`);
+      const figures = await Promise.all(
+        ['Refer to caption', '[Uncaptioned image]', 'A rising line'].map(async (alt) =>
+          blocks((await parse(described(alt))).body),
+        ),
+      );
+      expect(figures).toEqual([
+        [{ href: 'a.png', id: 'F1', type: 'figure' }],
+        [{ href: 'a.png', id: 'F1', type: 'figure' }],
+        [{ alt: 'A rising line', href: 'a.png', id: 'F1', type: 'figure' }],
+      ]);
+    });
+
+    it('reads a figure of many panels and images in time linear in them', async () => {
+      const panels = (n: number) =>
+        page(
+          figure(
+            'F1',
+            `${figure('', image('a.png'), caption('(a)', 'One.'))}${figure('', image('b.png'))}${image('c.png')}`.repeat(
+              n,
+            ),
+            caption('Figure 1', 'All.'),
+          ),
+        );
+      await expectLinear(panels, parse, { from: 100, to: 1_600 });
+    });
+  });
+
+  describe('pictures outside a figure', () => {
+    const image = (src: string, alt = '[Uncaptioned image]') =>
+      `<img src="${src}" class="ltx_graphics" alt="${alt}">`;
+    const para = (content: string) => `<div class="ltx_para">${content}</div>`;
+    const text = (content: string) => para(`<p class="ltx_p">${content}</p>`);
+    const caption = (tag: string, words: string) =>
+      `<span class="ltx_tag ltx_tag_figure">${tag}: </span>${words}`;
+    const figure = (id: string, content: string) =>
+      `<figure id="${id}" class="ltx_figure">${content}</figure>`;
+    const captioned = (id: string, tag: string, words: string, content = '') =>
+      figure(id, `${content}<figcaption class="ltx_caption">${caption(tag, words)}</figcaption>`);
+    const bodyOf = async (content: string) => blocks((await parse(page(content))).body);
+
+    it('reads a picture alone in its paragraph as a figure, and several as one', async () => {
+      expect(
+        await bodyOf(
+          para(image('a.png')) +
+            text(`<span class="ltx_text">${image('b.png', 'A map')}</span> ${image('c.png')}`) +
+            text('Text.'),
+        ),
+      ).toEqual([
+        { href: 'a.png', type: 'figure' },
+        { alt: 'A map', href: 'b.png', hrefs: ['b.png', 'c.png'], type: 'figure' },
+        { text: 'Text.', type: 'paragraph' },
+      ]);
+    });
+
+    it('leaves out an icon in a sentence, before its text or after', async () => {
+      expect(
+        await bodyOf(
+          text(`${image('github.png')} Code is public.`) + text(`We use Llama ${image('l.png')}.`),
+        ),
+      ).toEqual([
+        { text: 'Code is public.', type: 'paragraph' },
+        { text: 'We use Llama .', type: 'paragraph' },
+      ]);
+    });
+
+    it('gives a picture to the caption set apart straight after it', async () => {
+      // 2603.12605v1: a teaser in a minipage, captioned with \captionof.
+      expect(
+        await bodyOf(
+          `<div class="ltx_logical-block">${para(image('a.png') + image('b.png'))}
+          ${captioned('F1', 'Figure 1', 'Overview.')}</div>`,
+        ),
+      ).toEqual([
+        {
+          caption: 'Overview.',
+          href: 'a.png',
+          hrefs: ['a.png', 'b.png'],
+          id: 'F1',
+          label: 'Figure 1',
+          type: 'figure',
+        },
+      ]);
+      // The same two straight in a section (2612.40073v1), and at the top of the article.
+      const apart = para(image('a.png')) + captioned('F1', 'Figure 1', 'Overview.');
+      const joined = {
+        caption: 'Overview.',
+        href: 'a.png',
+        id: 'F1',
+        label: 'Figure 1',
+        type: 'figure',
+      };
+      expect(await bodyOf(apart)).toEqual([joined]);
+      expect(
+        await bodyOf(`<section class="ltx_section">${heading(2, '1', 'One')}${apart}</section>`),
+      ).toEqual([joined]);
+    });
+
+    it('keeps a picture apart from a figure with its own, and one past other text', async () => {
+      const loose = { href: 'a.png', type: 'figure' };
+      const own = await bodyOf(
+        para(image('a.png')) + captioned('F1', 'Figure 1', 'Own.', image('b.png')),
+      );
+      expect(own).toEqual([
+        loose,
+        { caption: 'Own.', href: 'b.png', id: 'F1', label: 'Figure 1', type: 'figure' },
+      ]);
+      const past = await bodyOf(
+        para(image('a.png')) + text('Text.') + captioned('F1', 'Figure 1', 'Bare.'),
+      );
+      expect(past).toEqual([
+        loose,
+        { text: 'Text.', type: 'paragraph' },
+        { caption: 'Bare.', id: 'F1', label: 'Figure 1', type: 'figure' },
+      ]);
+      // A picture that has a float of its own is not one looking for a caption.
+      const floated = await bodyOf(
+        figure('F0', image('a.png')) + captioned('F1', 'Figure 1', 'Bare.'),
+      );
+      expect(floated).toEqual([
+        { ...loose, id: 'F0' },
+        { caption: 'Bare.', id: 'F1', label: 'Figure 1', type: 'figure' },
+      ]);
+    });
+
+    it('reads a picture and its caption in a minipage, and in an IEEE after-title note', async () => {
+      const spanCaption = `<span class="ltx_caption">${caption('Fig. 1', 'Overview.')}</span>`;
+      const minipage = `<span id="g" class="ltx_block ltx_minipage">${image('a.png')}${spanCaption}</span>`;
+      // 2612.39037v1 and 2612.39159v1: \IEEEaftertitletext, its picture in a minipage or bare.
+      const afterTitle = (content: string) =>
+        '<span class="ltx_note ltx_role_aftertitle"><sup class="ltx_note_mark">†</sup><span class="ltx_note_outer">' +
+        '<span class="ltx_note_content"><sup class="ltx_note_mark">†</sup><span class="ltx_note_type">aftertitle: </span>' +
+        `${content}</span></span></span>`;
+      const shown = { caption: 'Overview.', href: 'a.png', label: 'Fig. 1', type: 'figure' };
+      expect(await bodyOf(text(minipage))).toEqual([{ ...shown, id: 'g' }]);
+      expect(await bodyOf(afterTitle(minipage))).toEqual([{ ...shown, id: 'g' }]);
+      expect(await bodyOf(afterTitle(image('a.png') + spanCaption))).toEqual([shown]);
+      expect(await bodyOf(afterTitle('Preprint.') + text('Text.'))).toEqual([
+        { text: 'Text.', type: 'paragraph' },
+      ]);
+    });
+
+    it('keeps the text of a box that holds a captioned picture and more', async () => {
+      const spanCaption = `<span class="ltx_caption">${caption('Fig. 1', 'Overview.')}</span>`;
+      expect(
+        await bodyOf(
+          `<div class="ltx_block ltx_minipage">${text('Before.')}${image('a.png')}${spanCaption}${text('After.')}</div>`,
+        ),
+      ).toEqual([
+        { text: 'Before.', type: 'paragraph' },
+        { text: 'Fig. 1: Overview.', type: 'paragraph' },
+        { text: 'After.', type: 'paragraph' },
+      ]);
+    });
+
+    describe('in a table', () => {
+      const row = (...cells: string[]) =>
+        `<tr class="ltx_tr">${cells.map((cell) => `<td class="ltx_td">${cell}</td>`).join('')}</tr>`;
+      const tabular = (...rows: string[]) =>
+        `<table class="ltx_tabular"><tbody>${rows.join('')}</tbody></table>`;
+      const nested = (cell: string) =>
+        `<span class="ltx_tabular"><span class="ltx_tr"><span class="ltx_td">${cell}</span></span></span>`;
+      const read = async (content: string, baseUrl?: string) => {
+        const result = await parseLatexml(page(content), baseUrl ? { baseUrl } : {});
+        if (!result.ok) throw new Error(result.error.message);
+        return result.document;
+      };
+      const base = 'https://arxiv.org/html/2603.13070v1';
+      const grid = `<figure id="T1" class="ltx_table">${tabular(
+        row('Input', 'R1', 'R2'),
+        row(nested(image('x/G1.png')), image('x/R1.png'), image('x/R2.png', 'Blurred [half]')),
+        row('LPIPS', `${image('x/icon.png')} 0.349`, '0.503'),
+      )}</figure>`;
+
+      it('shows the pictures of a cell that holds nothing else', async () => {
+        // 2603.13070v1, Table I: a row of reconstructions over a row of scores.
+        const document = await read(grid, base);
+        expect(blocks(document.body)).toEqual([
+          {
+            headerRows: 0,
+            id: 'T1',
+            rows: [
+              ['Input', 'R1', 'R2'],
+              [
+                '![image](https://arxiv.org/html/x/G1.png)',
+                '![image](https://arxiv.org/html/x/R1.png)',
+                '![Blurred [half]](https://arxiv.org/html/x/R2.png)',
+              ],
+              ['LPIPS', '0.349', '0.503'],
+            ],
+            type: 'table',
+          },
+        ]);
+        expect(toMarkdown(document)).toContain(
+          '| ![image](https://arxiv.org/html/x/G1.png) | ![image](https://arxiv.org/html/x/R1.png) |',
+        );
+      });
+
+      it('leaves the cell empty when no web address is known for its picture', async () => {
+        const [table] = blocks((await read(grid)).body);
+        expect(table?.type === 'table' && table.rows[1]).toEqual(['', '', '']);
+      });
+
+      it('shows a picture once when the figure around the tabular shows it', async () => {
+        const document = await read(
+          `<figure id="F1" class="ltx_figure">${tabular(row(image('x/a.png'), 'Ours'))}</figure>`,
+          base,
+        );
+        expect(blocks(document.body)).toEqual([
+          { href: 'https://arxiv.org/html/x/a.png', id: 'F1', type: 'figure' },
+          { headerRows: 0, rows: [['', 'Ours']], type: 'table' },
+        ]);
+      });
+    });
+
+    it('reads pictures in time linear in them, loose or in cells', async () => {
+      const loose = (n: number) =>
+        page(
+          (para(image('a.png')) + captioned('F', 'Figure 1', 'One.') + text(image('b.png'))).repeat(
+            n,
+          ) + text(`${image('c.png')} `.repeat(n)),
+        );
+      await expectLinear(loose, parse, { from: 100, to: 1_600 });
+      const cells = (n: number) =>
+        page(
+          `<table class="ltx_tabular"><tbody>${`<tr class="ltx_tr"><td class="ltx_td">${image('a.png')}</td></tr>`.repeat(n)}</tbody></table>`,
+        );
+      await expectLinear(cells, parse, { from: 100, to: 6_400 });
+    });
+  });
+
   it('heads a theorem box with its label and title, not the punctuation set after them', async () => {
     const box = (tag: string, style: string, name = '') =>
       `<div class="ltx_theorem"><h6 class="ltx_title ltx_runin ltx_title_theorem"><span class="ltx_tag ltx_tag_theorem">

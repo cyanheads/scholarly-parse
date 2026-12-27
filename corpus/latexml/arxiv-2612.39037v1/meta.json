@@ -1,0 +1,24 @@
+{
+  "id": "arxiv-2612.39037v1",
+  "format": "latexml",
+  "flavor": "arxiv",
+  "title": "Selection, Not Compression: Adaptive Context Management for Embodied Agents in Long-Horizon Manipulation",
+  "identifiers": {
+    "arxiv": "2612.39037v1"
+  },
+  "url": "https://arxiv.org/html/2612.39037v1",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Rao J, Liu S, Zhang Y, Shi X, Ge C, Yan Y, et al. Selection, Not Compression: Adaptive Context Management for Embodied Agents in Long-Horizon Manipulation. arXiv:2612.39037v1. 2026.",
+  "features": [
+    "figures",
+    "tables",
+    "inline-math",
+    "display-math",
+    "preprint"
+  ],
+  "notes": "An IEEE paper whose teaser figure is set with \\IEEEaftertitletext, outside any float: LaTeXML writes it as a note holding the picture and its caption."
+}

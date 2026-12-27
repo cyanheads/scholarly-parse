@@ -11,13 +11,11 @@ import {
   childWhere,
   hasClass,
   isElement,
-  resolveUrl,
   TEXT_NODE,
   tagOf,
   textOfElement,
 } from '../../html/dom.js';
 import { domMathTex } from '../../html/math.js';
-import { readHtmlTable } from '../../html/tables.js';
 import type {
   Block,
   BoxBlock,
@@ -25,16 +23,24 @@ import type {
   ListBlock,
   Section,
   SectionKind,
-  TableBlock,
 } from '../../model/document.js';
 import { append } from '../../model/extremes.js';
 import { issueId } from '../../model/section-ids.js';
 import { splitSectionNumber } from '../../model/section-kinds.js';
-import { truncatedGridMessage } from '../../model/table-grid.js';
 import { trimTrailing } from '../../model/trailing.js';
 import { escapeInline } from '../../render/escape.js';
 import { collapseInline, emphasis, joinInlineSeams } from '../../render/inline.js';
 import { type LatexmlContext, SKIP_TAGS } from './context.js';
+import {
+  addBlocks,
+  captionHead,
+  floatBlocks,
+  graphicsIn,
+  isAlgorithm,
+  isFloat,
+  looseFigure,
+  table,
+} from './floats.js';
 import { inlineMarkdown, inlineRun, inlineText } from './inline.js';
 
 const BLOCK_TAGS: ReadonlySet<string> = new Set([
@@ -57,17 +63,6 @@ const BLOCK_TAGS: ReadonlySet<string> = new Set([
   'table',
   'ul',
 ]);
-
-/**
- * Float classes. LaTeXML writes a float met in inline context as a `<span>` rather than
- * a `<figure>` (`<span class="ltx_table">` with a `<span class="ltx_caption">`); the
- * class, not the tag, makes it one.
- */
-const FLOAT_CLASSES = ['ltx_figure', 'ltx_table', 'ltx_float'];
-
-function isFloat(element: Element): boolean {
-  return tagOf(element) === 'figure' || FLOAT_CLASSES.some((name) => hasClass(element, name));
-}
 
 /** True for anything that must not be flattened into a sentence. */
 function isBlock(element: Element): boolean {
@@ -99,6 +94,8 @@ function isNote(element: Element): boolean {
 
 interface Flow {
   blocks: Block[];
+  /** The graphics met since the run began, while it holds no text. */
+  graphics: Element[];
   run: string;
   /** Whether the run holds anything but whitespace, kept as it grows rather than read back. */
   runHasText: boolean;
@@ -110,11 +107,26 @@ function addToRun(flow: Flow, markdown: string): void {
   if (!flow.runHasText) flow.runHasText = /\S/.test(markdown);
 }
 
-function flushRun(flow: Flow): void {
+/** Close the run: a paragraph of its text, or a figure of its pictures when it has none. One beside text is an icon. */
+function flushRun(flow: Flow, ctx: LatexmlContext): void {
   const text = collapseInline(flow.run);
   if (text) flow.blocks.push({ text, type: 'paragraph' });
+  else append(flow.blocks, looseFigure(flow.graphics, ctx));
+  flow.graphics = [];
   flow.run = '';
   flow.runHasText = false;
+}
+
+/**
+ * What an IEEE paper sets between its title and its text (`\IEEEaftertitletext`), which
+ * LaTeXML makes a note: a teaser figure, or front matter, left out, when it shows no picture.
+ */
+function afterTitle(note: Element, ctx: LatexmlContext): Block[] {
+  const content = note.querySelector('.ltx_note_content');
+  if (!content || graphicsIn(content).length === 0) return [];
+  for (const child of childElements(content))
+    if (hasClass(child, 'ltx_note_mark') || hasClass(child, 'ltx_note_type')) child.remove();
+  return flowBlocks([content], ctx);
 }
 
 function walk(nodes: Node[], flow: Flow, ctx: LatexmlContext): void {
@@ -124,26 +136,30 @@ function walk(nodes: Node[], flow: Flow, ctx: LatexmlContext): void {
       continue;
     }
     if (!isElement(node) || SKIP_TAGS.has(tagOf(node))) continue;
-    if (isNote(node) && !flow.runHasText) {
+    if (hasClass(node, 'ltx_role_aftertitle')) {
+      flushRun(flow, ctx);
+      addBlocks(flow.blocks, afterTitle(node, ctx), ctx);
+    } else if (isNote(node) && !flow.runHasText) {
       // A note outside any paragraph (author notes set between the front matter and §1)
       // has no text for its mark to follow: its content is still collected.
       inlineMarkdown([node], ctx);
     } else if (!isNote(node) && isBlock(node)) {
-      flushRun(flow);
-      append(flow.blocks, renderBlock(node, ctx));
+      flushRun(flow, ctx);
+      addBlocks(flow.blocks, renderBlock(node, ctx), ctx);
     } else if (!isNote(node) && tagOf(node) !== 'math' && holdsBlock(node, ctx)) {
       walk(childNodes(node), flow, ctx);
     } else {
       addToRun(flow, inlineMarkdown([node], ctx));
+      if (!flow.runHasText) append(flow.graphics, graphicsIn(node));
     }
   }
 }
 
 /** Blocks for a node list, in document order. */
 export function flowBlocks(nodes: Node[], ctx: LatexmlContext): Block[] {
-  const flow: Flow = { blocks: [], run: '', runHasText: false };
+  const flow: Flow = { blocks: [], graphics: [], run: '', runHasText: false };
   walk(nodes, flow, ctx);
-  flushRun(flow);
+  flushRun(flow, ctx);
   return flow.blocks;
 }
 
@@ -155,11 +171,15 @@ function renderBlock(element: Element, ctx: LatexmlContext): Block[] {
   if (hasClass(element, 'ltx_theorem') || hasClass(element, 'ltx_proof'))
     return [theorem(element, ctx)];
   if (hasClass(element, 'ltx_listing')) return nonEmpty(listing(element));
-  if (isFloat(element)) return figure(element, ctx);
+  if (isFloat(element)) {
+    if (!isAlgorithm(element)) return floatBlocks(element, ctx);
+    const code = listing(element.querySelector('.ltx_listing') ?? element);
+    return [...captionHead(element, ctx), ...nonEmpty(code)];
+  }
   if (tag === 'table' || hasClass(element, 'ltx_tabular')) {
     // A bare tabular holding nothing (a rule set as a spacer) is layout, not a table.
     if (!textOfElement(element) && !element.querySelector('img, math')) return [];
-    return [table(element, undefined, undefined, ctx)];
+    return [table(element, ctx)];
   }
   if (tag === 'ul' || tag === 'ol') return listBlock(element, ctx);
   if (tag === 'dl') return descriptionList(element, ctx);
@@ -178,181 +198,6 @@ function renderBlock(element: Element, ctx: LatexmlContext): Block[] {
 
 function nonEmpty(block: Block | undefined): Block[] {
   return block ? [block] : [];
-}
-
-/** A caption's printed tag (`Figure 3:`, `Table 1:`) as a label, and the rest as the caption. */
-function captionParts(
-  caption: Element | undefined,
-  ctx: LatexmlContext,
-): { caption?: string; label?: string } {
-  if (!caption) return {};
-  const tagSpan = caption.querySelector('.ltx_tag');
-  const label =
-    textOfElement(tagSpan)
-      .replace(/[:.]\s*$/, '')
-      .trim() || undefined;
-  const text = inlineRun(
-    childNodes(caption).filter((n) => n !== tagSpan),
-    ctx,
-  );
-  return { ...(label && { label }), ...(text && { caption: text }) };
-}
-
-/** A float's caption: `<figcaption>`, or the `ltx_caption` span of a float written as a span. */
-function isCaption(element: Element): boolean {
-  return tagOf(element) === 'figcaption' || hasClass(element, 'ltx_caption');
-}
-
-/** A float's graphics: `<img>`, or the `<object>` LaTeXML embeds an SVG with. */
-const GRAPHICS = 'img, object.ltx_graphics';
-
-function graphicSource(graphic: Element): string | undefined {
-  return graphic.getAttribute('src') ?? graphic.getAttribute('data') ?? undefined;
-}
-
-/** Top-level tabulars in a figure: those not nested inside another tabular. */
-function topTabulars(figure: Element): Element[] {
-  return Array.from(figure.querySelectorAll('.ltx_tabular')).filter(
-    (tabular) => !tabular.parentElement?.closest('.ltx_tabular'),
-  );
-}
-
-/** A float's caption as a paragraph of its own, heading content that is not a figure. */
-function captionHead(label: string | undefined, caption: string | undefined): Block[] {
-  if (!label && !caption) return [];
-  const text = [label && `**${escapeInline(label)}.**`, caption].filter(Boolean).join(' ');
-  return [{ text, type: 'paragraph' }];
-}
-
-/** The subtable panel a tabular sits in, when that panel has a caption of its own. */
-function captionedPanel(tabular: Element, float: Element): Element | undefined {
-  const panel = tabular.parentElement?.closest('figure');
-  return panel && panel !== float && childWhere(panel, isCaption) ? panel : undefined;
-}
-
-/**
- * A LaTeXML float. Its caption's tag and content decide what it is: a table (a tabular
- * and no image), an algorithm (a listing), or a figure. Subfigure panels follow the main
- * figure, each with its image and any caption of its own; a subtable panel's caption
- * labels its table.
- */
-function figure(element: Element, ctx: LatexmlContext): Block[] {
-  const captionEl = childWhere(element, isCaption);
-  const { caption, label } = captionParts(captionEl, ctx);
-  const id = element.getAttribute('id') ?? undefined;
-  const images = Array.from(element.querySelectorAll(GRAPHICS));
-  const tabulars = topTabulars(element);
-  const tagClass = captionEl?.querySelector('.ltx_tag')?.className ?? '';
-
-  if (
-    hasClass(element, 'ltx_float_algorithm') ||
-    (/ltx_tag_float/.test(tagClass) && element.querySelector('.ltx_listing'))
-  ) {
-    const code = listing(element.querySelector('.ltx_listing') ?? element);
-    return [...captionHead(label, caption), ...(code ? [code] : [])];
-  }
-  if (
-    tabulars.length > 0 &&
-    (hasClass(element, 'ltx_table') || /ltx_tag_table/.test(tagClass) || images.length === 0)
-  ) {
-    const panels = tabulars.map((tabular) => captionedPanel(tabular, element));
-    if (panels.every((panel) => panel === undefined)) {
-      return tabulars.map((tabular, i) =>
-        table(
-          tabular,
-          i === 0 ? label : undefined,
-          i === 0 ? caption : undefined,
-          ctx,
-          i === 0 ? id : undefined,
-        ),
-      );
-    }
-    const tables = tabulars.map((tabular, i) => {
-      const panel = panels[i];
-      if (!panel) return table(tabular, undefined, undefined, ctx);
-      const parts = captionParts(childWhere(panel, isCaption), ctx);
-      return table(tabular, parts.label, parts.caption, ctx, panel.getAttribute('id') ?? undefined);
-    });
-    return [...captionHead(label, caption), ...tables];
-  }
-
-  const [image] = images;
-  const src = image && graphicSource(image);
-  const alt = image?.getAttribute('alt')?.trim();
-  const blocks: Block[] = [
-    {
-      type: 'figure',
-      ...(id && { id }),
-      ...(label && { label }),
-      ...(caption && { caption }),
-      ...(src && { href: resolveUrl(src, ctx.baseUrl) }),
-      ...(alt && { alt }),
-    },
-  ];
-  for (const panel of Array.from(element.querySelectorAll('figure'))) {
-    const panelCaption = childWhere(panel, isCaption);
-    const panelImage = panel.querySelector(GRAPHICS);
-    const panelId = panel.getAttribute('id') ?? undefined;
-    if (!panelCaption) {
-      // An uncaptioned panel keeps its image; the first image is the figure's own.
-      const panelSrc = panelImage && panelImage !== image && graphicSource(panelImage);
-      if (panelSrc) {
-        blocks.push({
-          type: 'figure',
-          ...(panelId && { id: panelId }),
-          href: resolveUrl(panelSrc, ctx.baseUrl),
-        });
-      }
-      continue;
-    }
-    const parts = captionParts(panelCaption, ctx);
-    const [panelTable] = panelImage ? [] : topTabulars(panel);
-    if (panelTable) {
-      blocks.push(table(panelTable, parts.label, parts.caption, ctx, panelId));
-      continue;
-    }
-    const panelSrc = panelImage && graphicSource(panelImage);
-    blocks.push({
-      type: 'figure',
-      ...(panelId && { id: panelId }),
-      ...parts,
-      ...(panelSrc && { href: resolveUrl(panelSrc, ctx.baseUrl) }),
-    });
-  }
-  // A table set beside the images, in no captioned panel, is content the caption covers;
-  // a tabular holding no text only lays the images out.
-  for (const tabular of tabulars) {
-    if (!captionedPanel(tabular, element) && textOfElement(tabular))
-      blocks.push(table(tabular, undefined, undefined, ctx));
-  }
-  return blocks;
-}
-
-function table(
-  tabular: Element,
-  label: string | undefined,
-  caption: string | undefined,
-  ctx: LatexmlContext,
-  id?: string,
-): TableBlock {
-  const { headerRows, rows, truncated } = readHtmlTable(
-    tabular,
-    (cell) => inlineText(cell, ctx),
-    ctx.gridBudget,
-    { boldHeaders: true },
-  );
-  const name = `Table ${label ?? ''}`.trim();
-  if (truncated) ctx.diag.warn('truncated-input', truncatedGridMessage(name), id);
-  if (rows.length === 0) ctx.diag.warn('table-unextractable', `${name} has no rows`, id);
-  return {
-    type: 'table',
-    ...(id && { id }),
-    ...(label && { label }),
-    ...(caption && { caption }),
-    headerRows,
-    rows,
-    ...(rows.length === 0 && { unextractable: 'no-rows' as const }),
-  };
 }
 
 /**
@@ -539,7 +384,7 @@ export function parseSection(
       if (sub) sections.push(sub);
       continue;
     }
-    append(blocks, flowBlocks([child], ctx));
+    addBlocks(blocks, flowBlocks([child], ctx), ctx);
   }
   if (blocks.length === 0 && sections.length === 0) {
     ctx.sectionIds.delete(id);

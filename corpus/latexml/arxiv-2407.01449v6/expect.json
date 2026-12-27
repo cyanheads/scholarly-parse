@@ -1,5 +1,5 @@
 {
-  "why": "cyanheads/arxiv-mcp-server#43: after </article> the arXiv page carries about 7.9 KB of site footer (build-log link, the LaTeXML logo as a base64 PNG, error-reporting instructions, funder credits) that leaked into the body. Pins that none of it reaches the Markdown while the paper's own sections, appendices, 26 figures and 61 references do (the relative figure URLs are outside what expect.json can check). A bare tabular holding only a rule, set as a spacer after the abstract, is layout and not an eighth table. 48 references carry an arXiv ID (#65): 2 print an arXiv: label, 32 only link to arxiv.org/abs/, and 14 print their arxiv.org/abs/ URL beside an arXiv DOI.",
+  "why": "cyanheads/arxiv-mcp-server#43: after </article> the arXiv page carries about 7.9 KB of site footer (build-log link, the LaTeXML logo as a base64 PNG, error-reporting instructions, funder credits) that leaked into the body. Pins that none of it reaches the Markdown while the paper's own sections, appendices, 21 figures and 61 references do (the relative figure URLs are outside what expect.json can check). Each row of example pages is a figure with no caption that only sets three captioned panels side by side, so the five rows give 15 figures, not 20. A bare tabular holding only a rule, set as a spacer after the abstract, is layout and not an eighth table. 48 references carry an arXiv ID (#65): 2 print an arXiv: label, 32 only link to arxiv.org/abs/, and 14 print their arxiv.org/abs/ URL beside an arXiv DOI.",
   "title": "*ColPali*: Efficient Document Retrieval with Vision Language Models",
   "quality": "structured",
   "tables": 7,
@@ -22,7 +22,7 @@
     "Model glossary",
     "Examples from the *ViDoRe* benchmark"
   ],
-  "figures": 26,
+  "figures": 21,
   "references": 61,
   "referenceIdentifiers": { "arxiv": 48 },
   "contains": [

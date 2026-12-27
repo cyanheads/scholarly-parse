@@ -283,8 +283,6 @@ Figures 7(a) and 7(c) show the minimum number of GPUs that are required to achie
 
 **Figure 6.** End-to-end performance on the Llama workload.
 
-![Figure 7](https://arxiv.org/html/2406.14424v1/bert_sam_gpus.png)
-
 **Figure 7.** Required number of GPUs to reach different accuracies and latencies. The cost savings compare CascadeServe to the cheapest baseline at each cell.
 
 ![(a)](https://arxiv.org/html/2406.14424v1/bert_sam_gpus.png)

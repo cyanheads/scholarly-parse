@@ -5,7 +5,7 @@
  * @module src/formats/latexml/context
  */
 import type { DiagnosticsCollector } from '../../model/diagnostics.js';
-import type { Footnote } from '../../model/document.js';
+import type { FigureBlock, Footnote } from '../../model/document.js';
 import type { GridBudget } from '../../model/table-grid.js';
 
 export interface LatexmlContext {
@@ -16,6 +16,8 @@ export interface LatexmlContext {
   footnotes: Footnote[];
   /** What the document's tables may still repeat and hold. */
   gridBudget: GridBudget;
+  /** Figures made of pictures set in the text, which a caption right after them can claim. */
+  looseFigures: WeakSet<FigureBlock>;
   sectionIds: Set<string>;
 }
 

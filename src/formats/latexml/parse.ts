@@ -32,7 +32,6 @@ import type {
   SectionKind,
 } from '../../model/document.js';
 import { doiInText } from '../../model/doi.js';
-import { append } from '../../model/extremes.js';
 import { decodeText, exceedsBudget } from '../../model/input.js';
 import {
   failed,
@@ -46,6 +45,7 @@ import { kindFromTitle } from '../../model/section-kinds.js';
 import { createGridBudget } from '../../model/table-grid.js';
 import { flowBlocks, parseSection } from './blocks.js';
 import type { LatexmlContext } from './context.js';
+import { addBlocks } from './floats.js';
 import { inlineRun, inlineText } from './inline.js';
 
 /** Options for {@link parseLatexml}. */
@@ -96,6 +96,7 @@ async function readLatexml(
     diag: createDiagnostics(),
     footnotes: [],
     gridBudget: createGridBudget(),
+    looseFigures: new WeakSet(),
     sectionIds: new Set(),
   };
   if (droppedTags > 0) ctx.diag.warn('truncated-input', truncatedNestingMessage(droppedTags));
@@ -446,7 +447,7 @@ function extractContent(
 
   for (const child of childNodes(article)) {
     if (!isElement(child)) {
-      append(pending, flowBlocks([child], ctx));
+      addBlocks(pending, flowBlocks([child], ctx), ctx);
       continue;
     }
     if (FRONT_CLASSES.some((c) => hasClass(child, c))) continue;
@@ -455,7 +456,7 @@ function extractContent(
     const isSection =
       tagOf(child) === 'section' || hasClass(child, 'ltx_appendix') || acknowledgments;
     if (!isSection) {
-      append(pending, flowBlocks([child], ctx));
+      addBlocks(pending, flowBlocks([child], ctx), ctx);
       continue;
     }
     flushPending();

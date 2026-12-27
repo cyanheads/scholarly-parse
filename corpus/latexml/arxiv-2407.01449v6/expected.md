@@ -174,7 +174,9 @@ We show performance is achieved iteratively through the combination of three fac
 
 ### 5.3 Interpretability
 
-![Figure 3](https://arxiv.org/html/2407.01449v6/token_pooling_ndcg.svg)
+![Figure 3 (1 of 2)](https://arxiv.org/html/2407.01449v6/token_pooling_ndcg.svg)
+
+![Figure 3 (2 of 2)](https://arxiv.org/html/2407.01449v6/images/similarity_map_energy.png)
 
 **Figure 3.** (Left: **Token Pooling**) Relative performance degradation when reducing the number of stored embeddings per document. (Right: **Interpretability**) For each term in a user query, *ColPali* identifies the most relevant document image patches (highlighted zones) and computes a query-to-page matching score.
 
@@ -385,10 +387,6 @@ This architecture preserves the contextual richness of deep language models whil
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/energy_1.jpeg)
 
-**Figure.** Refer to caption
-
-![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/energy_1.jpeg)
-
 **Figure.** **Query**: What types of accounts or products allow investors to defer paying taxes?
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/energy_2.jpeg)
@@ -400,10 +398,6 @@ This architecture preserves the contextual richness of deep language models whil
 **Figure.** **Query**: What is the projected peak electricity demand in California for the year 2030?
 
 **Artificial Intelligence**
-
-![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/ai_1.jpeg)
-
-**Figure.** Refer to caption
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/ai_1.jpeg)
 
@@ -421,10 +415,6 @@ This architecture preserves the contextual richness of deep language models whil
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/healthcare_1.jpeg)
 
-**Figure.** Refer to caption
-
-![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/healthcare_1.jpeg)
-
 **Figure.** **Query**: What is the chemical formula for the ferroelectric material Lead Zirconium Titanate (PZT)?
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/healthcare_2.jpeg)
@@ -439,10 +429,6 @@ This architecture preserves the contextual richness of deep language models whil
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/gov_1.jpeg)
 
-**Figure.** Refer to caption
-
-![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/gov_1.jpeg)
-
 **Figure.** **Query**: What are some mandates for the EPA under the Pollution Prevention Act?
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/gov_2.jpeg)
@@ -454,10 +440,6 @@ This architecture preserves the contextual richness of deep language models whil
 **Figure.** **Query**: What is the trust signal score for the consumer industry best-in-class archetype?
 
 **Shift**
-
-![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/shift_1.jpeg)
-
-**Figure.** Refer to caption
 
 ![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/shift_1.jpeg)
 
