@@ -297,8 +297,8 @@ const LINK_DESTINATION =
  *   explicit link to the URL as the source has it (`bareUrlReader`), unless it stands inside
  *   link text, where GFM links no bare URL.
  * - A `!` before a link is escaped, so the link does not read as an image, except in the
- *   exact form {@link formulaImage} writes. Source text that spells that form gains
- *   nothing: a document can already name any address as a formula's image.
+ *   exact form {@link formulaImage} writes, which `escapeText` keeps source text from
+ *   spelling.
  * - A `_` that emphasis could open or close at, which only `subscript` leaves bare (`*k*_1`,
  *   `a _2`, `y_{ab}`), is escaped ({@link escapeLiveUnderscores}); one with a letter or
  *   digit on both sides (`H_2O`) stays, as in `escapeInline`.

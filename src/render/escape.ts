@@ -37,9 +37,9 @@ const STARTS_WITH_LETTER_OR_DIGIT = /^[\p{L}\p{N}]/u;
  *
  * Readers join the escaped text of adjacent elements, so the text's end is closed as if
  * anything could follow it, as the `_` rule already does: a trailing `\` is doubled, and
- * a trailing `<`, `!` (an image's opener), or `&` with a partial entity name is escaped.
- * A `](` split across two pieces, and markup another piece writes after a bare URL, are
- * left to `joinInlineSeams`.
+ * a trailing `<`, `!` (an image's opener, also with a label after it that runs to the end:
+ * `![formula]`), or `&` with a partial entity name is escaped. A `](` split across two
+ * pieces, and markup another piece writes after a bare URL, are left to `joinInlineSeams`.
  *
  * Soft hyphens are dropped: they only mark where a word may break.
  */
@@ -62,7 +62,7 @@ export function escapeText(text: string): string {
     )
     .replace(/\]\(/g, '\\](')
     .replace(/<(?=[A-Za-z/!?]|$)/g, '\\<')
-    .replace(/!$/, '\\!')
+    .replace(/!(?:\[[^[\]]*\]?)?$/, '\\$&')
     .replace(/&(?=#?[A-Za-z0-9]+;|#?[A-Za-z0-9]*$)/g, '\\&');
 }
 

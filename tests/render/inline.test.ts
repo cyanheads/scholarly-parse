@@ -403,6 +403,17 @@ describe('joinInlineSeams', () => {
       expect(formulaImage(href)).toBe('[formula]');
   });
 
+  it.each([
+    [['![formula]', '(https://x.org/a.png)']],
+    [['![', 'formula]', '(https://x.org/a.png)']],
+    [['![for', 'mula', ']', '(https://x.org/a.png)']],
+    [['!', '[formula]', '(https://x.org/a.png)']],
+    [['![formula](https:', '//x.org/a.png)']],
+  ])('writes no image for source text that spells a formula’s across pieces: %j', (pieces) => {
+    const joined = joinInlineSeams(`x ${pieces.map(escapeInline).join('')} x`);
+    expect(gfmMarkup(joined).filter((markup) => markup.startsWith('image:'))).toEqual([]);
+  });
+
   it('spaces a control word at a joint apart from the letters after it', () => {
     expect(joinInlineSeams('See $\\alpha$$x$ here.')).toBe('See $\\alpha x$ here.');
     expect(joinInlineSeams('$\\cdot$$y$')).toBe('$\\cdot y$');

@@ -169,6 +169,9 @@ describe('escapeInline', () => {
     expect(escapeInline('&#6')).toBe('\\&#6');
     expect(escapeInline('R&')).toBe('R\\&');
     expect(escapeInline('a!b <c R&D x')).toBe('a!b \\<c R&D x');
+    for (const start of ['![', '![formu', '![formula]'])
+      expect(escapeInline(`a ${start}`)).toBe(`a \\${start}`);
+    expect(escapeInline('![formula] and ![x] y')).toBe('![formula] and ![x] y');
   });
 
   it('escapes an entity named like an object property', () => {
@@ -193,7 +196,7 @@ describe('escapeInline', () => {
     ).toEqual([]);
   });
 
-  it.each(['<!--', '<![CDATA[', '<?CDATA', '<span class="a ', '&', '&#', '&amp'])(
+  it.each(['<!--', '<![CDATA[', '<?CDATA', '<span class="a ', '&', '&#', '&amp', '![', '![a!'])(
     'escapes a long run of the unclosed opener %j in time linear in it',
     async (run) => {
       await expectLinear((n) => run.repeat(n), escapeInline, { from: 250, to: 64_000 });
