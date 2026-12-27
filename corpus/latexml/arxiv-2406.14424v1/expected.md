@@ -12,6 +12,8 @@ Machine learning (ML) models are increasingly deployed to production, calling fo
 
 The growing capabilities of machine learning (ML) models have prompted a rapid growth in their adoption for a variety of use cases. For example, Meta performs trillions of model inferences per day, and 70% of their ML energy consumption is for inference [61]. Given the growing scales of ML adoption, it is crucial to build efficient inference serving systems.
 
+![Figure 1](https://arxiv.org/html/2406.14424v1/figures/intro_motivational.png)
+
 **Figure 1.** Per-sample processing times and accuracy of fine-tuned BERT models on the Sentiment-140 benchmark [21].
 
 Inference serving systems need to optimize their service with regard to three metrics: (i) they need to serve predictions at low latency, (ii) they need to make predictions with high accuracy, and (iii) they need to incur low cost (i.e., use few hardware resources). Achieving satisfactory performance in terms of these metrics is difficult because of two challenges: (i) ML models incur high computational costs (e.g., Llama-2 70B takes $450ms$ to generate the first token on two V100 GPUs^1), and (ii) the request arrival rate in many applications has frequent, high, and sudden variations, which make it hard to optimally provision hardware [39, 71]. For example, Figure 1 (right) shows an excerpt of a request trace that is representative of inference serving [50]. Provisioning for peak workload leaves hardware resources idle most of the time, but under-provisioning leads to insufficient throughput during workload peaks.
@@ -74,7 +76,11 @@ In the previous sections, we described how leveraging the potential of cascades 
 
 **User-provided information.** In CascadeServe, users register their workload by providing (i) a set of trained models for building cascades (e.g., Llama2-7b, Llama2-13b, Llama2-70b [54]), (ii) a set of labeled samples for evaluating the performance of the model cascades (e.g., a public LLM benchmark [69]), and (iii) the users’ available hardware resources (e.g., number of GPUs, memory). Additionally, users can tailor CascadeServe’s service to their needs by specifying a Service-Level Objective (SLO). For latency-sensitive applications (e.g., recommender systems), users may set an SLO on latency, instructing CascadeServe to optimize accuracy without surpassing the latency target. Analogously, for accuracy-sensitive applications (e.g., code generation models), users may set an accuracy SLO, instucting CascadeServe to optimize latency while achieving the desired accuracy.
 
+![Figure 2](https://arxiv.org/html/2406.14424v1/interdep_experiment.svg)
+
 **Figure 2.** Processing times of BERT cascades when changing model placement and batch sizes.
+
+![Figure 3](https://arxiv.org/html/2406.14424v1/overview.png)
 
 **Figure 3.** Overview of CascadeServe.
 
@@ -202,6 +208,8 @@ Prior work [16] proposes a dynamic batching approach tailored to inference servi
 
 ## 5 Gear plan operation
 
+![Figure 4](https://arxiv.org/html/2406.14424v1/serve_architecture.png)
+
 **Figure 4.** Online serving architecture.
 
 We now describe how CascadeServe serves predictions online. We implemented a serving system that operates according to a gear plan. Given the gear plan, online serving becomes trivial, which allows for performant, scalabale and easily maintainable implementations. Our architecture follows the Producer-Consumer paradigm [36] and is depicted in Figure 4, where each grey box depicts a separate process. This architecture is highly scalable as there is no centralized component and consumers, producers, and inference servers can be scaled independently.
@@ -257,6 +265,8 @@ Third, we compare against Model Switching (MS) [72]. MS switches between single 
 
 ### 6.3 End-to-end performance
 
+![Figure 5](https://arxiv.org/html/2406.14424v1/figures/bert_vertical.png)
+
 **Figure 5.** End-to-end performance on the BERT workload.
 
 We now compare CascadeServe’s performance to the baselines described in §6.2. We emulate the workload traces described in §6.1 and iterate through the samples in the test sets of the ML benchmarks — if we reach the end of the test set, we start from the beginning again. We perform an extensive grid search over the hyperparameter spaces of the baselines, and report the best hyperparameter combination found.
@@ -269,15 +279,27 @@ Surprisingly, in the BERT workload, CascadeServe achieves a higher accuracy than
 
 Figures 7(a) and 7(c) show the minimum number of GPUs that are required to achieve different points in the latency-accuracy space. Figures 7(b) and 7(d) derive from these results and show the cost savings that CascadeServe achieves when compared to the cheapest baseline at each cell. The figures show that CascadeServe can achieve most points in the accuracy-latency space using 2-3$\times$ fewer GPUs. For low accuracy regimes, the serving task becomes trivial, which is why the systems don’t show great performance differences on the given QPS trace.
 
+![Figure 6](https://arxiv.org/html/2406.14424v1/figures/llama_vertical.png)
+
 **Figure 6.** End-to-end performance on the Llama workload.
+
+![Figure 7](https://arxiv.org/html/2406.14424v1/bert_sam_gpus.png)
 
 **Figure 7.** Required number of GPUs to reach different accuracies and latencies. The cost savings compare CascadeServe to the cheapest baseline at each cell.
 
+![(a)](https://arxiv.org/html/2406.14424v1/bert_sam_gpus.png)
+
 **(a).** GPUs required to reach different accuracies and latencies for BERT.
+
+![(b)](https://arxiv.org/html/2406.14424v1/bert_sam_savings.png)
 
 **(b).** Cost savings for BERT
 
+![(c)](https://arxiv.org/html/2406.14424v1/llama_sam_gpus.png)
+
 **(c).** GPUs required to reach different accuracies and latencies for Llama.
+
+![(d)](https://arxiv.org/html/2406.14424v1/llama_sam_savings.png)
 
 **(d).** Cost savings for Llama
 
@@ -287,9 +309,13 @@ When faced with high QPS, CascadeServe degrades accuracy and latency based on th
 
 In Figure 8, we run the BERT workload with an SLO on p95 latency of at most $400ms$. We provision MS+ with three GPUs and DynBa with four GPUs. Figure 8 shows two runs where CascadeServe is provisioned with one and two GPUs. In the following, we focus on analyzing the run where it is provisioned with one GPU. Cocktail+ autoscales the GPUs, and we trigger replanning at QPS changes or whenever latency stabilizes again after latency spikes. We provide Cocktail+ with the ground truth QPS that will be issued. Accuracies and latencies are measured over sliding windows. The SLO is shaded in green.
 
+![Figure 8](https://arxiv.org/html/2406.14424v1/twitter_adapt.svg)
+
 **Figure 8.** BERT performance degradation with latency SLO.
 
 Figure 8 shows how DynBa’s large provisioning allows it to fulfill the latency SLO when the QPS is relatively low. However, even four GPUs are insufficient for DynBa to achieve the required throughput for the large peak. During the peak, DynBa’s p95 latency shoots up to almost $4s$. Cocktail+ automatically scales its provisioning. However, loading a model into VRAM and warming it up takes several seconds. This leaves Cocktail+ under-provisioned until the resources become available and throughput can be met. Cocktail+’s latency, therefore, shoots up at every QPS peak and stays stable at high levels as soon as throughput is met again. Alternatively, MS+ will choose cheaper models for these peaks to maintain the latency while significantly decreasing the accuracy. This allows MS+ to always fulfill the latency SLO. However, even though MS+ is provisioned with three times more GPUs than CascadeServe, its accuracy is worse than CascadeServe’s throughout the entire run. Finally, CascadeServe switches between model cascades and can fulfill the latency SLO with a minor accuracy degradation while using significantly fewer GPUs than any of the baselines.
+
+![Figure 9](https://arxiv.org/html/2406.14424v1/llama_adapt.svg)
 
 **Figure 9.** Llama performance degradation with accuracy SLO.
 
@@ -299,7 +325,11 @@ Figure 9 shows that DynBa has a static accuracy which fulfills the SLO. However,
 
 ### 6.5 Gear plan optimizer
 
+![Figure 10](https://arxiv.org/html/2406.14424v1/planner_quality.svg)
+
 **Figure 10.** Quality of plans found by gear planner.
+
+![Figure 11](https://arxiv.org/html/2406.14424v1/planning_time.svg)
 
 **Figure 11.** Cost of offline planning.
 
@@ -312,6 +342,8 @@ CascadeServe’s planner runs for 0.1s (Llama) and 1s (BERT). The discrepancy in
 Figure 11 evaluates the runtime of the gear planner. Here we use the full search spaces of the Llama and BERT workloads. The planning time is most sensitive to the number of QPS ranges $n_{ranges}$ that the plan should distinguish among (§4.3). We show the total number of submodule calls and the wallclock runtime for both workloads and denote the $n_{ranges}$ used in our experiment through the vertical line. We can see that for realistic values, the offline planning time is reasonable. For example, for our experiments, each planning completed within a few minutes. Even if the user chooses to use a larger number for $n_{ranges}$, the planning time is reasonable, given that this is a one-off, offline procedure.
 
 ### 6.6 Ablation study
+
+![Figure 12](https://arxiv.org/html/2406.14424v1/ablation.svg)
 
 **Figure 12.** Performance when disabling optimizations.
 
@@ -352,6 +384,8 @@ $$
 CascadeServe uses a simulator to evaluate cascades and gear plans during the offline phase. It is a known results that model serving systems can accurately be simulated [39, 22]. In CascadeServe, this simulator is used to drastically improve the runtime of gear plan generation.
 
 ### C.1 Latency simulation
+
+![Figure 13](https://arxiv.org/html/2406.14424v1/sim_eval.svg)
 
 **Figure 13.** Relative error in p95 latency simulation for 15 gear plans.. Positive errors mean the latency was over-estimated, negative errors mean the latency was under-estimated.
 

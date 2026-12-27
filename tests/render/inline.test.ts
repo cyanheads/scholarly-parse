@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { escapeInline } from '../../src/render/escape.js';
 import {
   emphasis,
+  formulaImage,
   inlineCode,
   inlineMath,
   joinInlineSeams,
@@ -153,6 +154,19 @@ describe('link', () => {
     );
     expect(gfmMarkup(joined)).toEqual(['link:https://y.org']);
     expect(gfmText(joined)).toBe('ax.<img src=x>');
+  });
+
+  it('keeps a formula’s image in its text', () => {
+    const image = formulaImage('https://x.org/a.png');
+    const joined = joinInlineSeams(`see ${link(`Eq. ${image} b`, 'https://y.org')} c`);
+    expect(joined).toBe(`see [Eq. ${image} b](https://y.org) c`);
+    expect(gfmMarkup(joined).toSorted()).toEqual([
+      'image:https://x.org/a.png',
+      'link:https://y.org',
+    ]);
+    expect(link(`\\![formula](https://z.org)`, 'https://y.org')).toBe(
+      '[\\!formula](https://y.org)',
+    );
   });
 
   it('keeps its text from opening a link of its own once a link inside it is written as text', () => {
@@ -372,6 +386,21 @@ describe('joinInlineSeams', () => {
     expect(joinInlineSeams('![a $[$](https://x.org) and ![b $]$](https://y.org)')).toBe(
       '\\![a $[$](https://x.org) and \\![b $]$](https://y.org)',
     );
+  });
+
+  it('keeps a formula’s own image, and no other form of one', () => {
+    const own = formulaImage('https://x.org/f_1(a).gif');
+    expect(own).toBe('![formula](https://x.org/f_1%28a%29.gif)');
+    expect(joinInlineSeams(`where ${own}${own} is`)).toBe(`where ${own}${own} is`);
+    expect(gfmFindings(joinInlineSeams(`where ${own} is`), { text: 'where is' })).toEqual([
+      'image:https://x.org/f_1%28a%29.gif',
+    ]);
+    expect(joinInlineSeams('![formula 2](https://x.org)')).toBe('\\![formula 2](https://x.org)');
+    const upper = formulaImage('HTTPS://x.org/f.gif');
+    expect(upper).toBe('![formula](HTTPS://x.org/f.gif)');
+    expect(joinInlineSeams(`where ${upper} is`)).toBe(`where ${upper} is`);
+    for (const href of ['e1.gif', 'data:image/gif;base64,AA', 'javascript:alert(1)', undefined])
+      expect(formulaImage(href)).toBe('[formula]');
   });
 
   it('spaces a control word at a joint apart from the letters after it', () => {

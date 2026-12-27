@@ -1032,25 +1032,51 @@ $$
 
 where, for $N=100$ the step size is minimal for $\mu_{k}=-0.999719$ which gives the step size $\Delta t\approx 0.005$. We compare the low-rank approximations with the moment solutions P_5, P\_{15} and P\_{100}, and the results are given in Figure 2. The relative mass error of all the low-rank solutions as well as the P\_{100} solution is given in Figure 1(a). Note that the chosen step size for the P_5 and P\_{15} solutions differs from that of the rest of the solutions and is minimal for a different quadrature point, which we do not specify here. From the plots of temperature and scalar flux, we see that the solution of the fixed-rank modal macro-micro BUG integrator with $r=15$ (BUG\_{15}) and the modal macro-micro BUG integrator agree well with the full moment solution P\_{100} and are different from the Rosseland diffusion limit. Additionally, the BUG_5 approximation performs much better than the P_5 solution. All the integrators dissipate energy over time, as we see from Figure 3.
 
+![Figure 1](https://arxiv.org/html/2402.16746v1/Rel_residual_mass_hyperbolic.svg)
+
 **Figure 1.** Relative mass error for the rectangular pulse test case in the kinetic and diffusive regime.
+
+![(a)](https://arxiv.org/html/2402.16746v1/Rel_residual_mass_hyperbolic.svg)
 
 **(a).** $\varepsilon=1.0$
 
+![(b)](https://arxiv.org/html/2402.16746v1/Rel_residual_mass_diffusive.svg)
+
 **(b).** $\varepsilon=10^{-5}$
+
+![Figure 2](https://arxiv.org/html/2402.16746v1/Temperature_moment_hyperbolic.svg)
 
 **Figure 2.** Numerical results of the rectangular pulse test case in the kinetic regime, i.e., $\varepsilon=1$ at $t=1.5$. In the first row, we present the temperature profile at end-time for the moment and low-rank methods; in the second row, we have the corresponding scalar flux. In the last row, we have the energy of the system over time for all the methods and the rank evolution of the BUG integrator.
 
+![Figure](https://arxiv.org/html/2402.16746v1/Temperature_low_rank_hyperbolic.svg)
+
+![(a)](https://arxiv.org/html/2402.16746v1/Scalar_flux_moment_hyperbolic.svg)
+
 **(a).** moment methods
+
+![(b)](https://arxiv.org/html/2402.16746v1/Scalar_flux_lowrank_hyperbolic.svg)
 
 **(b).** low-rank methods
 
+![(c)](https://arxiv.org/html/2402.16746v1/energy_hyperbolic.svg)
+
 **(c).** energy over time
+
+![(d)](https://arxiv.org/html/2402.16746v1/raBUG_ranks_hyperbolic.svg)
 
 **(d).** rank over time BUG
 
 For $\varepsilon=10^{-5}$, we use a coarser spatial grid with $N_{x}=201$ cells. The rank used for the fixed-rank modal macro-micro BUG integrator is $r=1$, and the modal macro-micro BUG integrator starts with the same initial rank $r=1$. The tolerance parameter and end time are the same as in the kinetic regime. We see from Figures 3 and 1 that the solutions from the full modal macro-micro integrator, fixed-rank modal macro-micro BUG integrator, and modal macro-micro BUG integrator agree well with the limiting Rosseland approximation. Additionally, all the methods dissipate energy over time.
 
+![Figure 3](https://arxiv.org/html/2402.16746v1/Temperature_diffusive.svg)
+
 **Figure 3.** Numerical results of the rectangular pulse test case in the diffusive regime, i.e. $\varepsilon=10^{-5}$ at $t=1.5$. Top left: Temperature profile, Top right: Scalar flux, Bottom left: Energy of the system over time for all the methods, Bottom right: Rank evolution of rank-adaptive integrator over time.
+
+![Figure](https://arxiv.org/html/2402.16746v1/Scalar_flux_diffusive.svg)
+
+![Figure](https://arxiv.org/html/2402.16746v1/energy_diffusive.svg)
+
+![Figure](https://arxiv.org/html/2402.16746v1/raBUG_ranks_diffusive.svg)
 
 ### 5.2 Absorber test case
 
@@ -1062,17 +1088,37 @@ $$
 
 The remaining parameters, along with the end time, are the same as in the rectangular pulse test case. The temperature and scalar flux, along with other parameters, are depicted in Figure 4 for $\varepsilon=1$ and in Figure 5 for $\varepsilon=10^{-5}$.
 
+![Figure 4](https://arxiv.org/html/2402.16746v1/x1.svg)
+
 **Figure 4.** Numerical results of the absorber test case in the kinetic regime, i.e., $\varepsilon=1$ at $t=1.5$. In the first row, we present the temperature profile at end-time for the moment and low-rank methods; in the second row, we have the corresponding scalar flux. In the last row, we have the energy of the system over time for all the methods and the rank evolution of the BUG integrator.
+
+![Figure](https://arxiv.org/html/2402.16746v1/x2.svg)
+
+![(a)](https://arxiv.org/html/2402.16746v1/x3.svg)
 
 **(a).** moment methods
 
+![(b)](https://arxiv.org/html/2402.16746v1/x4.svg)
+
 **(b).** low-rank methods
+
+![(c)](https://arxiv.org/html/2402.16746v1/x5.svg)
 
 **(c).** energy over time
 
+![(d)](https://arxiv.org/html/2402.16746v1/x6.svg)
+
 **(d).** rank over time BUG
 
+![Figure 5](https://arxiv.org/html/2402.16746v1/x7.svg)
+
 **Figure 5.** Numerical results of the absorber test case in the diffusive regime, i.e., $\varepsilon=10^{-5}$ at $t=1.5$. Top left: Temperature profile, Top right: Scalar flux, Bottom left: Energy of the system over time for all the methods, Bottom right: Rank evolution of rank-adaptive integrator over time.
+
+![Figure](https://arxiv.org/html/2402.16746v1/x8.svg)
+
+![Figure](https://arxiv.org/html/2402.16746v1/x9.svg)
+
+![Figure](https://arxiv.org/html/2402.16746v1/x10.svg)
 
 ## 6 Conclusion
 

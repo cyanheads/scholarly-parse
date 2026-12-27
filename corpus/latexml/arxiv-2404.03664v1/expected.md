@@ -38,11 +38,15 @@ The CRN compiles information on cancer patients, covering data related to diagno
 
 This categorization enables *GURI* to present rule validation outcomes with enhanced clarity for analysis and prediction within CaReSS.
 
+![Figure 1](https://arxiv.org/html/2404.03664v1/figures/rule-ex.png)
+
 **Figure 1.** An example medical rule
 
 Testing *GURI* is essential to ensure the accuracy of the cancer data and statistics produced by CaReSS [21]. The challenges of testing *GURI* are as follows. **(1) Evolution:** *GURI* and *Dvare* continuously evolve in response to changing cancer messages format and medical rules dictated by standards/regulations or through cancer research. **(2) High-cost:** Testing multiple evolving implementations of *GURI* with various underlying *Dvare* versions incurs high time and resource costs. **(3) Labor-intensive:** Manual testing of each version *GURI* in different development phases is a laborious task. Therefore, a cost-effective and automated approach is necessary to test the evolving *GURI* [27]. **(4) Absence of Test Oracles:** For medical rule testing, there are no precise test oracles to determine whether the rules are implemented correctly, posing additional challenges for automated testing.
 
 ## 3 Approach
+
+![Figure 2](https://arxiv.org/html/2404.03664v1/figures/llmediff_approach.png)
 
 **Figure 2.** LLMeDiff Overview
 
@@ -215,6 +219,8 @@ In this section, we discuss the results for the RQs.
 
 This section investigates the completion rate $CR$, success index $SI$, and inference time $t_{infer}$ across the LLMs.
 
+![Figure 3](https://arxiv.org/html/2404.03664v1/completion_rate_plot.svg)
+
 **Figure 3.** Completion rates for all the rules per LLM.
 
 **Table 2.** Statistical tests of the completion rates, success indices per test type, and inference times per LLM
@@ -257,11 +263,15 @@ This section investigates the completion rate $CR$, success index $SI$, and infe
 
 Figure 3 depicts the $CR$ across the LLMs. We observe that *GPT-3.5* performs the best with a mean $CR$ of $97.07050$%, indicating that it almost never hallucinates and always generates the correct JSON test output. The second-best model is *Llama2* with $92.12339$%, before there is a considerable drop for *Mixtral* and *Mistral* to $63.60529$% and $61.35958$%, respectively. The statistical tests, depicted in Table 2, support these observations: *GPT-3.5* is statistically better than *Llama2* with medium and *Mixtral* and *Mistral* with large effect sizes.
 
+![Figure 4](https://arxiv.org/html/2404.03664v1/success_rates_plot.svg)
+
 **Figure 4.** Success indices for all the rules per test type and LLM.
 
 #### Success Index
 
 Figure 4 shows the success indices $SI_{\textit{Pass}}$, $SI_{\textit{Fail}}$, $SI_{\textit{NotApplied}}$ for the *Pass*, *Fail*, and *NotApplied* tests, respectively, across the LLMs. Similar to the completion rates, we observe that *GPT-3.5* performs the best, with a mean $SI_{\textit{Pass}}$ of $82.10779$%, $SI_{\textit{Fail}}$ of $65.80779$%, and $SI_{\textit{NotApplied}}$ of $82.12125$%, followed by *Llama2*, *Mixtral*, and *Mistral*. The statistical tests confirm *GPT-3.5*’s superiority: for all three test types, it is better than all the other LLMs, at least with a small effect size. While the LLMs perform similarly on $SI_{\textit{Pass}}$ and $SI_{\textit{NotApplied}}$, they exhibit a considerable drop on $SI_{\textit{Fail}}$, except *Mixtral* which performs similarly across the three metrics. This shows that the LLMs struggle more to generate *Fail* tests, which might be due to the structure of the rules, where the LLM must satisfy the left clause of the implication while it must falsify the right clause (see Section 2).
+
+![Figure 5](https://arxiv.org/html/2404.03664v1/generation_time_plot.svg)
 
 **Figure 5.** Inference times for all the rules per LLM.
 
@@ -270,6 +280,8 @@ Figure 4 shows the success indices $SI_{\textit{Pass}}$, $SI_{\textit{Fail}}$, $
 In terms of efficiency, Fig. 5 plots the inference times $t_{infer}$ for all the rules across the LLMs. We observe that the most effective LLM, i.e., *GPT-3.5*, is the least efficient one, with a mean $t_{infer}$ of $15.496024\text{\,}\mathrm{s}$. The fastest LLMs are *Mixtral* with $7.069893\text{\,}\mathrm{s}$ and *Mistral* with $7.779271\text{\,}\mathrm{s}$, followed by *Llama2* with $11.568463\text{\,}\mathrm{s}$. In terms of statistical tests, *Mixtral* and *Mistral* are equal, while *GPT-3.5* is outperformed by *Mixtral* and *Mistral* with large and by *Llama2* with small effect size. This shows that higher effectiveness comes at a considerable runtime cost.
 
 ### 5.2 RQ2: Robustness
+
+![Figure 6](https://arxiv.org/html/2404.03664v1/robustness_score_plot.svg)
 
 **Figure 6.** Robustness indices for all the rules per test type and LLM.
 

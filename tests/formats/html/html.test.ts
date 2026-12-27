@@ -509,6 +509,30 @@ describe('outline', () => {
     ]);
   });
 
+  it('keeps the article sections a page sets beside its reference list, after it', async () => {
+    const section = (heading: string, text: string, name = 'section') =>
+      `<div class="${name}"><h2>${heading}</h2>${text}</div>`;
+    const document = await parse(
+      page(`<div class="fulltext-view">
+        ${section('Abstract', '<p>Summary.</p>', 'section abstract')}
+        ${section('Main', `<p>${PROSE}</p>`)}
+        ${section('References', '<ol><li>1. Roe R. A cited work. 2020.</li></ol>', 'section ref-list')}
+        ${section('Methods', `<p>${PROSE}</p><h3>Study sites</h3><p>${PROSE}</p>`)}
+        ${section('Figure legends', `<p>${PROSE}</p>`)}
+        ${section('Acknowledgements', '<p>Thanks.</p>')}
+        ${section('Article metrics', '<p>12 views</p>')}
+      </div>
+      <div class="pane"><h2>Subject Area</h2><p>${PROSE}</p></div>`),
+    );
+    expect(document.body.map((s) => [s.title, s.sections.map((sub) => sub.title)])).toEqual([
+      ['Main', []],
+      ['Methods', ['Study sites']],
+      ['Figure legends', []],
+    ]);
+    expect(document.back.map((s) => s.title)).toEqual(['Acknowledgements']);
+    expect(document.references).toHaveLength(1);
+  });
+
   it('sets structured-abstract parts directly under the abstract, headed or bold-labelled', async () => {
     const headed = await parse(
       page(`<section><h2>Abstract</h2><div class="content"><h3>Background</h3><p>Why.</p>
@@ -817,11 +841,38 @@ describe('inline text', () => {
         label: '1',
         type: 'formula',
       },
-      { text: 'where [formula] is the rate.', type: 'paragraph' },
+      {
+        text: 'where ![formula](https://example.org/articles/file?id=e002) is the rate.',
+        type: 'paragraph',
+      },
     ]);
     expect(document.diagnostics.warnings.filter((w) => w.code === 'math-without-tex')).toHaveLength(
       2,
     );
+  });
+
+  it('reads the address of a formula image the page loads lazily, over its placeholder and copy', async () => {
+    const lazy = (name: string) =>
+      `<span class="highwire-responsive-lazyload"><img src="data:image/gif;base64,R0lGODlh" class="lazyload" data-src="${name}"><noscript><img src="${name}"></noscript></span>`;
+    const document = await parse(
+      page(`<h2>Methods</h2><p>${PROSE}The total is <span class="disp-formula" id="e1">${lazy('/embed/graphic-3.gif')}</span>
+        where <span class="inline-formula">${lazy('/embed/inline-1.gif')}</span> is the rate.</p>`),
+    );
+    expect(blocks(document.body).slice(1)).toEqual([
+      { href: 'https://example.org/embed/graphic-3.gif', id: 'e1', type: 'formula' },
+      {
+        text: 'where ![formula](https://example.org/embed/inline-1.gif) is the rate.',
+        type: 'paragraph',
+      },
+    ]);
+    expect(
+      document.diagnostics.warnings
+        .filter((w) => w.code === 'math-without-tex')
+        .map((w) => /\((.*)\)$/.exec(w.message)?.[1]),
+    ).toEqual([
+      'https://example.org/embed/graphic-3.gif',
+      'https://example.org/embed/inline-1.gif',
+    ]);
   });
 });
 
@@ -885,6 +936,22 @@ describe('figures and tables', () => {
       href: 'https://cdn.example.org/fig1.png',
       id: 'figure-1',
       label: 'Fig. 1',
+      type: 'figure',
+    });
+  });
+
+  it('keeps every image of a figure published as several, once each, without its caption’s formulas', async () => {
+    const lazy = (name: string) =>
+      `<img src="data:image/gif;base64,R0lGODlh" data-src="/${name}"><noscript><img src="/${name}"></noscript>`;
+    const document = await parse(
+      page(`<h2>Results</h2><p>${PROSE}</p><div id="F20" class="fig pos-float">
+        <div>${lazy('g-23.gif')}</div><div>${lazy('g-24.gif')}</div><div>${lazy('g-24.gif')}</div>
+        <div class="fig-caption"><span class="fig-label">Fig. S16</span><p>Levels of
+          <span class="inline-formula"><img src="/i-1.gif"></span> over time.</p></div></div>`),
+    );
+    expect(blocks(document.body)[1]).toMatchObject({
+      href: 'https://example.org/g-23.gif',
+      hrefs: ['https://example.org/g-23.gif', 'https://example.org/g-24.gif'],
       type: 'figure',
     });
   });
@@ -1073,6 +1140,53 @@ describe('references', () => {
     expect(document.references.map((r) => r.text)).toEqual([
       'Chesney, E, Fazel, S. A meta-review. World Psychiatry 2014.',
       'Wu F., et al. (2023). A study. *Mol. Plant* 16, 849–864.',
+    ]);
+  });
+
+  it('reads every reference list the page prints, each entry once', async () => {
+    const list = (id: string, heading: string, ...entries: string[]) =>
+      `<div class="section ref-list" id="${id}">${heading}<ol>${entries.map((entry) => `<li>${entry}</li>`).join('')}</ol></div>`;
+    const document = await parse(
+      page(`<div class="section"><h2>Introduction</h2><p>${PROSE}</p></div>
+        ${list('l1', '<h2>References</h2>', '1. Roe R. A cited work. 2020.', '2. Doe J. Another work. 2021.')}
+        ${list('l2', '<h2>Methods References</h2>', '3. Poe E. A methods work. 2019.')}
+        ${list('l3', '<h2>Works cited in the protocol</h2>', '4. Moe M. A protocol work. 2018.')}
+        ${list('l4', '<h2>References</h2>', '1. Roe R. A cited work. 2020.', '2. Doe J. Another work. 2021.')}`),
+    );
+    expect(document.references.map((r) => [r.label, r.text])).toEqual([
+      ['1', 'Roe R. A cited work. 2020.'],
+      ['2', 'Doe J. Another work. 2021.'],
+      ['3', 'Poe E. A methods work. 2019.'],
+      ['4', 'Moe M. A protocol work. 2018.'],
+    ]);
+    expect(document.body.map((s) => s.title)).toEqual(['Introduction']);
+  });
+
+  it('reads a reference list set under a lower heading of another', async () => {
+    const document = await parse(
+      page(`<h2>Introduction</h2><p>${PROSE}</p>
+        <h2>References</h2><ol><li>1. Roe R. A cited work. 2020.</li><li>2. Doe J. Another work. 2021.</li></ol>
+        <h3>Supplementary references</h3><ol><li>3. Poe E. A supplement work. 2019.</li></ol>`),
+    );
+    expect(document.references.map((r) => r.label)).toEqual(['1', '2', '3']);
+  });
+
+  it('reads the identifiers a Highwire page links through its own resolver', async () => {
+    const document = await parse(
+      page(`<h2>Introduction</h2><p>${PROSE}</p><div class="section ref-list"><h2>References</h2><ol>
+        <li><span class="ref-label">1.</span><div class="cit ref-cit" data-doi="10.1000/Attr.1"><cite>Roe R. A cited work. 2020.</cite>
+          <a href="{openurl}?query=rft.jtitle%253DJ"><span>OpenUrl</span></a></div></li>
+        <li><span class="ref-label">2.</span><div class="cit ref-cit"><cite>Doe J. Another work. 2021.</cite>
+          <a href="/lookup/external-ref?access_num=10.1000/link.2&amp;link_type=DOI"><span>CrossRef</span></a>
+          <a href="/lookup/external-ref?access_num=31774959&amp;link_type=MED&amp;atom=%2Fbiorxiv.atom"><span>PubMed</span></a></div></li>
+        <li><span class="ref-label">3.</span><div class="cit ref-cit"><cite>Poe E. A web page. <a href="https://example.com/page">https://example.com/page</a></cite>
+          <a href="/lookup/google-scholar?link_type=googlescholar"><span>Google Scholar</span></a></div></li>
+      </ol></div>`),
+    );
+    expect(document.references.map(({ doi, pmid, url }) => ({ doi, pmid, url }))).toEqual([
+      { doi: '10.1000/attr.1', pmid: undefined, url: undefined },
+      { doi: '10.1000/link.2', pmid: '31774959', url: undefined },
+      { doi: undefined, pmid: undefined, url: 'https://example.com/page' },
     ]);
   });
 

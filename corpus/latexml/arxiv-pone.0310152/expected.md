@@ -181,6 +181,8 @@ $$
 
 which represents the daily sum of completely recovered individuals (with proportion $(1-b)$) and comorbid individuals (with proportion $b$). We obtain complete model (2.2.2)-(15) with distributed infection, recovery and death rates, and population immunity. The corresponding flowchart is shown in Figure 1.
 
+![Figure 1](https://arxiv.org/html/2505.21132v1/diagram_1.jpeg)
+
 **Figure 1.** Schematic diagram for the system (2.2.2)-(15).
 
 ### 2.3 **Basic reproduction number**
@@ -263,7 +265,11 @@ $$
 
 where, $N$ is the total population size, $L$ is the proportion of the population expected to be vaccinated, $k$ is the rate of vaccination, $V_{0}$ is the number of vaccination at time $t=t_{0}$, and the associated parameter values are listed in Table. 1.
 
+![Figure 2](https://arxiv.org/html/2505.21132v1/vaccine_induced_immunity_revised.png)
+
 **Figure 2.** The effectiveness of vaccine-induced immunity $\phi(t)$ as a function of the days post-vaccination (data source- [35, 37]). The shaded regions represent the $95\%$ confidence interval of the fitted function in the epidemiologically feasible region. (a) corresponds to the formula 21; (b) corresponds to the formula 22.
+
+![Figure](https://arxiv.org/html/2505.21132v1/vaccine_induced_immunity_2_revised.png)
 
 ### 3.3 **Estimation of $\phi(t)$ and $\psi(t)$**
 
@@ -291,7 +297,11 @@ $$
 
 where, $a_{3}=1.035$ with $95\%$ CI $(0.8742,1.195)$, $b_{3}=-206.6$ with $95\%$ CI $(-704.3,291)$ and $c_{3}=1133$ with $95\%$ CI $(500.3,1765)$.
 
+![Figure 3](https://arxiv.org/html/2505.21132v1/acquired_immunity_revised.png)
+
 **Figure 3.** The effectiveness of infection-acquired immunity $\psi(t)$ as a function of the days post recovery (data source- [38, 35]).The blue dots are the real data and the red curves are the functions fitted to the data. The shaded region represents the $95\%$ confidence interval of the fitted function. The details of the fitted parameter values are given in the text.
+
+![Figure 4](https://arxiv.org/html/2505.21132v1/viral_load_revised_2.png)
 
 **Figure 4.** Viral load as a function of the days post infection. The blue dots are the real experimental data for Omicron variant taken from [39]. The red curve is the gamma function fitted to the blue dots. The shaded region represents the $95\%$ confidence interval of the fitted function. The details of the fitted parameter values are given in the text.
 
@@ -356,7 +366,11 @@ $$
 
 with estimated parameter values $a_{2}=36.02855$, $b_{2}=0.57511$, $c_{2}=140.11379$, $d_{2}=0.27636$ (Figure 5b). $p_{0}$ is the survival probability which is assumed to be $p_{0}=0.9975$.
 
+![Figure 5](https://arxiv.org/html/2505.21132v1/Fig_2a.png)
+
 **Figure 5.** Time-distributed rate functions of (a) recovery and (b) death as functions of days post the onset of infection. The red curves show the best fitted bimodal gamma distributions ( Ref. [35]).
+
+![Figure](https://arxiv.org/html/2505.21132v1/Fig_2b.png)
 
 All other parameter values are listed in the Table. 1.
 
@@ -368,9 +382,17 @@ In this section, we study the influence of the existence of multiple strains on 
 
 To explain the sensitivity of the model parameters on the model outcome $I(t)$, we randomly chose 20 values of $c_{3}$ (in formula (23)) within the interval $[1033,1233]$. The outcome $I(t)$ is shown in Fig. 7. In this figure, the bold color curves correspond to $c_{3}=1133$, while the light color curves correspond to the 20 randomly chosen values of $c_{3}$. This simulation result demonstrates that the model outcome $I(t)$ is sensitive to the model parameters, although the principal trend of the outcome remains largely unchanged. Another important observation is that the first epidemic peak is not sensitive to the parameter $c_{3}$. This is because, at the beginning of the epidemic, the acquired immunity function (as described in (23)) is not very influential, and as the epidemic progresses, this acquired immunity function causes variations in $I(t)$. Similar sensitivity analyzes were performed for other parameters, but the main trend of the outcome remained nearly the same.
 
+![Figure 6](https://arxiv.org/html/2505.21132v1/impact_multiple_strain_kappa_combined_1.png)
+
 **Figure 6.** Plot of $I(t)$ for different choice of $\kappa$. The associated parameter values are chosen as estimated before and as in Table. 1.
 
+![Figure 7](https://arxiv.org/html/2505.21132v1/strain-kappa-1.png)
+
 **Figure 7.** Plot of $I(t)$ for different choice of $\kappa$. (a) $\kappa=1$; (b) $\kappa=2$; (c) $\kappa=3$. The bold colored curves correspond to $c_{3}=1133$ in formula (23). The light colored curves correspond to $20$ randomly chosen values of $c_{3}$ in the interval $[1033,\;1233]$. The other associated parameter values are chosen as estimated before and as in Table. 1.
+
+![Figure](https://arxiv.org/html/2505.21132v1/strain-kappa-2.png)
+
+![Figure](https://arxiv.org/html/2505.21132v1/strain-kappa-3.png)
 
 ### 4.2 **Effect of interval between successive vaccine doses: Hysteresis Effect**
 
@@ -390,7 +412,19 @@ Vaccine doses administered with $12$ months gap.
 
 For simplicity, we assumed that each vaccine dose has the same efficacy. From Figure 8, we observe that Scenario-1 and Scenario-2 depict almost the same epidemic progression whereas Scenario-3 depicts a different type of progression. The result shows that instead of administrating the vaccine with a gap of $4$ months, a vaccination spanning a gap of $8$ months produces the same type of epidemic progression, though the level of immunity is slightly less. Also, we note that Scenario-1 requires repeated vaccinations compared to Scenario-2 within the period $0$ to $2000$ days, but both scenarios eventually accord the same level of immunity. This is a key observation that can help us to avoid unnecessary vaccinations. On the other hand, from Figure 8(e), (f), we observe that if the vaccination gap is larger (i.e., $1$ year in this case), then consecutive epidemic peaks can appear in future. Thus a proper gap should be maintained to minimize future epidemic outbreaks. The summary of these observations is the need to exercise optimal control.
 
+![Figure 8](https://arxiv.org/html/2505.21132v1/4_months_gap_m1_m2.png)
+
 **Figure 8.** (a), (b) correspond to Scenario-1; (c), (d) correspond to Scenario-2; (e), (f) correspond to Scenario-3. The associated parameter values are chosen as estimated before and as in Table. 1.
+
+![Figure](https://arxiv.org/html/2505.21132v1/4_months_gap_I.png)
+
+![Figure](https://arxiv.org/html/2505.21132v1/8_months_gap_m1_m2.png)
+
+![Figure](https://arxiv.org/html/2505.21132v1/8_months_gap_I.png)
+
+![Figure](https://arxiv.org/html/2505.21132v1/12_months_gap_m1_m2.png)
+
+![Figure](https://arxiv.org/html/2505.21132v1/12_months_gap_I.png)
 
 ### 4.3 **Optimization problem**
 
@@ -408,11 +442,23 @@ $$
 
 where, $I(t;a)$ denotes the number of infected at time $t$ for a given $a$. The figure (9) shows the plot of the cost function defined in relation (27). Figure (9) provides valuable insights into the behavior of the cost function concerning the gap between two consecutive vaccinations. Figure (9) shows that the cost function more or less remains at the minimum when the gap between two successive vaccinations falls within the range of 3 to 8 months. However, the plot takes an interesting turn when the gap between consecutive vaccinations exceeds 9 months. Beyond this point, the cost function begins to rise abruptly.
 
+![Figure 9](https://arxiv.org/html/2505.21132v1/cost_function_1.png)
+
 **Figure 9.** Plot of cost function $\mathcal{J}(a)$ for $c=0.01$, $d=5$, and all other parameter values are chosen as estimated before and as in Table. 1.
+
+![Figure 10](https://arxiv.org/html/2505.21132v1/cost_function_vaccine_efficacy_function.png)
 
 **Figure 10.** Plot of cost function $\mathcal{J}(a)$ for different vaccine efficacy functions. Green: corresponds to formula 21 and Red: corresponds to formula 21 multiplied by 0.7. The parameter values: c=0.01, d=5, and all other parameter values are chosen as estimated before and as in Table. 1.
 
+![Figure](https://arxiv.org/html/2505.21132v1/cost_function_vaccine_efficacy.png)
+
+![Figure 11](https://arxiv.org/html/2505.21132v1/cost_function_vaccine_rate_function.png)
+
 **Figure 11.** Plot of cost function $\mathcal{J}(a)$ for different vaccination rates. The left panel corresponds to formula 20 with the rate of vaccination $k=0.001$ (green) and $k=0.003$ (red). The right panel corresponds to the plot of the cost function with corresponding colors. The parameter values: c=0.01, d=5, and all other parameter values are chosen as estimated before and as in Table. 1.
+
+![Figure](https://arxiv.org/html/2505.21132v1/cost_function_vaccine_rate.png)
+
+![Figure 12](https://arxiv.org/html/2505.21132v1/cost_function_plot_kappa.png)
 
 **Figure 12.** Plot of cost function $\mathcal{J}(a)$ for different values of $\kappa$. The green and red curves correspond to $\kappa=2$ and $\kappa=1$ respectively. The parameter values: c=0.01, d=5, and all other parameter values are chosen as estimated before and as in Table. 1.
 

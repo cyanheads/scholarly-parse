@@ -127,12 +127,7 @@ export interface DocumentMetadata {
  * for the main one; renderers pick `main` first.
  */
 export type AbstractKind =
-  | 'main'
-  | 'graphical'
-  | 'plain-language'
-  | 'teaser'
-  | 'translated'
-  | 'other';
+  'main' | 'graphical' | 'plain-language' | 'teaser' | 'translated' | 'other';
 
 /** One abstract. Structured abstracts (Background / Methods / …) carry titled sections. */
 export interface Abstract {
@@ -211,6 +206,8 @@ export interface FigureBlock {
   caption?: string;
   /** Image reference exactly as the source gives it; may be relative to the source document. */
   href?: string;
+  /** Every image's reference, in order, when the figure is published as several; {@link href} is the first. */
+  hrefs?: string[];
   id?: string;
   label?: string;
   type: 'figure';

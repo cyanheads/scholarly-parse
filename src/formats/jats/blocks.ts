@@ -27,7 +27,7 @@ import { escapeInline, foldLineBreaks } from '../../render/escape.js';
 import {
   collapseInline,
   emphasis,
-  FORMULA_IMAGE,
+  formulaImage,
   inlineCode,
   inlineMath,
   link,
@@ -551,7 +551,7 @@ function blockText(block: Block, ctx: JatsContext, where: string | undefined): s
         .join(' ');
     case 'formula':
       if (block.tex) return inlineMath(block.tex);
-      return block.text === undefined ? FORMULA_IMAGE : escapeInline(block.text);
+      return block.text === undefined ? formulaImage(block.href) : escapeInline(block.text);
     case 'code':
       return inlineCode(foldLineBreaks(block.text));
     case 'quote':

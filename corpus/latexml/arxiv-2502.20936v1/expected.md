@@ -12,6 +12,8 @@ We present WebFAQ, a large-scale collection of open-domain question answering da
 
 The rapid adoption of structured data annotations, such as Microdata and JSON-LD formats, have significantly transformed the way information is presented and consumed online. Among these structured resources, FAQ (Frequently Asked Questions) pages provide an exceptionally rich collection of natural question-answer (QA) pairs across numerous topics and languages (see Figure 1). With the widespread use of schema.org annotations, search engines and web crawlers can extract these QA pairs efficiently, which provides a unique opportunity to leverage this data for research in the area of Natural Language Processing (NLP).
 
+![Figure 1](https://arxiv.org/html/2502.20936v1/images/high_contrast_examples.png)
+
 **Figure 1.** Exemplary FAQ entries across languages
 
 Furthermore, recent studies have demonstrated the effectiveness of Q&A datasets in training Open-Domain Question Answering (ODQA) systems and retrieval models (Huber et al., 2022; Zhang et al., 2021; Campese et al., 2023; Lewis et al., 2021). ODQA systems aim to accurately answer natural language questions across arbitrary domains, while retrieval models are designed to identify relevant documents or passages, and thus potential answers, from large-scale corpora. Particularly in this “open-retrieval” settings, various Q&A benchmarks, such as MS MARCO (Bajaj et al., 2016), HotpotQA (Yang et al., 2018) and Natural Questions (NQ) (Kwiatkowski et al., 2019), have become essential cornerstones for the current broad scientific progress in Neural IR. For instance, these datasets are included in the training of numerous embedding models as bi-encoding dense retrievers (Wang et al., 2024; Chen et al., 2024; Zhang et al., 2024; Sturua et al., 2024), and are commonly used in the evaluation of MTEB (Massive Text Embedding Benchmark) (Muennighoff et al., 2023).
@@ -51,6 +53,8 @@ Notable datasets in the field of bitext mining include WMT 2019 (Foundation, [n.
 ## 3 Data Collection and Filtering
 
 This section describes the methodology used to develop the WebFAQ Q&A dataset, including data collection, language detection, and topic and question type classification. Additionally, Section 3.3 outlines the refined filtering techniques employed to transform the raw QA corpus into a high-quality retrieval dataset with well-defined relevance relationships between queries and documents.
+
+![Figure 2](https://arxiv.org/html/2502.20936v1/images/question_types_plot.png)
 
 **Figure 2.** Distribution of Question types with examples
 

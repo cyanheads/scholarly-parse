@@ -30,7 +30,16 @@ import { tableName, truncatedGridMessage } from '../../model/table-grid.js';
 import { escapeInline } from '../../render/escape.js';
 import { collapseInline, emphasis } from '../../render/inline.js';
 import { type HtmlContext, isFurniture, nameTokens } from './context.js';
-import { inlineMarkdown, inlineText, isMathScript, scriptTex, warnImageFormula } from './inline.js';
+import {
+  formulaContainer,
+  formulaImageHref,
+  imageHref,
+  inlineMarkdown,
+  inlineText,
+  isMathScript,
+  scriptTex,
+  warnImageFormula,
+} from './inline.js';
 import {
   BELOW,
   type Below,
@@ -154,12 +163,10 @@ export function flowBlocks(nodes: Node[], ctx: HtmlContext): Block[] {
 
 function renderBlock(element: Element, ctx: HtmlContext): Block[] {
   const formula = displayFormula(element, ctx);
-  if (formula?.href) {
-    const href = resolveUrl(formula.href, ctx.baseUrl);
-    warnImageFormula(ctx, href, formula.id);
-    return [{ ...formula, href }];
+  if (formula) {
+    if (formula.href) warnImageFormula(ctx, formula.href, formula.id);
+    return [formula];
   }
-  if (formula) return [formula];
   const kind = floatKind(element, ctx);
   if (kind === 'table') return [tableBlock(element, ctx)];
   if (kind === 'figure') return [figureBlock(element, ctx)];
@@ -219,7 +226,7 @@ function displayFormula(element: Element, ctx: HtmlContext): FormulaBlock | unde
 function equationImage(element: Element, inside: Below, ctx: HtmlContext): string | undefined {
   if (inside.kinds & (BELOW.math | BELOW.script | BELOW.table | BELOW.figure)) return;
   if (inside.images !== 1 || ownText(element, ctx).besidesNumber.visible > 0) return;
-  return inside.firstImage?.getAttribute('src') ?? undefined;
+  return formulaImageHref(inside.firstImage, ctx);
 }
 
 /** Delimiters that wrap a display formula's TeX written as text: `$$…$$`, `\[…\]`, `\(…\)`. */
@@ -447,21 +454,28 @@ function imageOf(container: Element): Element | undefined {
   return container.querySelector('img') ?? undefined;
 }
 
-function imageHref(image: Element | undefined, ctx: HtmlContext): string | undefined {
-  if (!image) return;
-  const src =
-    image.getAttribute('data-src') ??
-    image.getAttribute('src') ??
-    image.getAttribute('srcset')?.split(/\s+/)[0];
-  if (!src || src.startsWith('data:')) return;
-  return resolveUrl(src, ctx.baseUrl);
+/** The address of every image a figure is published as, in one walk: furniture and formulas in its caption left out. */
+function figureHrefs(container: Element, ctx: HtmlContext): string[] {
+  const hrefs = new Set<string>();
+  const collect = (element: Element) => {
+    for (const child of childElements(element)) {
+      if (isFurniture(child)) continue;
+      const href =
+        tagOf(child) === 'img' && !formulaContainer(child) ? imageHref(child, ctx) : undefined;
+      if (href) hrefs.add(href);
+      collect(child);
+    }
+  };
+  collect(container);
+  return [...hrefs];
 }
 
 function figureBlock(container: Element, ctx: HtmlContext): FigureBlock {
   const image = imageOf(container);
   const pieces = captionPieces(container, image, ctx);
   const { caption, label } = splitCaption([...pieces.caption, ...pieces.notes]);
-  const href = imageHref(image, ctx);
+  const hrefs = figureHrefs(container, ctx);
+  const href = hrefs[0] ?? imageHref(image, ctx);
   const rawAlt = image?.getAttribute('alt')?.replace(/\s+/g, ' ').trim();
   const alt =
     rawAlt &&
@@ -478,6 +492,7 @@ function figureBlock(container: Element, ctx: HtmlContext): FigureBlock {
     ...(label && { label }),
     ...(caption && { caption }),
     ...(href && { href }),
+    ...(hrefs.length > 1 && { hrefs }),
     ...(alt && { alt }),
   };
 }

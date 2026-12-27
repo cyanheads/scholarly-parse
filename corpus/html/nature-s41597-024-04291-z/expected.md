@@ -27,6 +27,8 @@ The utility of data generated from the present study is expected to include help
 
 390 blood samples were collected from birds from different geographical locations in Bangladesh (Fig. 1) between February and June 2022. Of the total samples, 215 blood samples were taken from BLRI-improved chickens represented by three native varieties (Common Deshi, Hilly and Naked Neck) at the BLRI Poultry Research Farm. 175 blood samples were also taken from unimproved indigenous chickens (of the same three breeds) from several villages in eight different geographical locations across the country. While selecting the sampling sites, different environmental or climatic factors like temperature and humidity variation and availability of native chicken variety in that particular region, were taken into consideration. Details of the collected samples are shown in Fig. 1 and described in Supplementary Table 1.
 
+![Fig. 1](https://media.springernature.com/lw685/springer-static/image/art%3A10.1038%2Fs41597-024-04291-z/MediaObjects/41597_2024_4291_Fig1_HTML.png)
+
 **Fig. 1.** Sample collection sites from across Bangladesh. Blue circles indicate unimproved native chicken sampling locations (across the different villages) while the red circle indicates the improved native chicken sampling location (BLRI Headquarters, Dhaka, Bangladesh). The numbers inside the circles indicate the number of samples that were sequenced from each location.
 
 ### Ethical approval
@@ -57,9 +59,13 @@ Library preparation was conducted at BGI Genomics in Poland. Before sequencing, 
 
 Raw reads were filtered using a series of data processing steps to remove adaptor sequences, contamination and low-quality reads. This was done using SOAPnuke software[33] by BGI Genomics. Upon receipt of sequence data, quality of the sequences was checked using the FastQC programme (version 0.11.7)[34]. For ease of reviewing the sequence quality, FASTQC reports for all 96 samples were aggregated in a single report by the MultiQC (version 1.1) package[35], examples from which are shown in Fig. 2. No adaptor sequences were present and as the quality of the raw reads was very high, no further quality-based trimming was performed on the sequence reads.
 
+![Fig. 2](https://media.springernature.com/lw685/springer-static/image/art%3A10.1038%2Fs41597-024-04291-z/MediaObjects/41597_2024_4291_Fig2_HTML.png)
+
 **Fig. 2.** Quality control metrics from FastQC analysis. (**a**) Per sequence quality scores and (**b**) per sequence GC content.
 
 Mapping of the sequence reads was performed against the GRCg7b chicken reference genome (<https://www.ebi.ac.uk/ena/browser/view/GCA_016699485.1>) using Burrows-Wheeler Aligner (bwa-version 0.7.15)[36,37] with default parameters. Before alignment, sequence dictionary and FASTA index files were created using Samtools (version 1.13)[38] which were used by the BWA-MEM programme. The resultant Sequence Alignment Map (SAM) files then underwent some further processing steps such as sorting according to their coordinates using the SortSam programme of Picard tools (version 2.25.4)[39] and marking duplicate reads using the MarkDuplicate programme of the same tool. BAM files were then validated to troubleshoot errors such as improper formatting, faulty alignments and incorrect flag values. In addition, different WGS metrics were calculated using both Samtools and Picard tools. Base Quality Score Recalibration (BQSR) was then carried out using the BaseRecalibrator tool from the Genome Analysis Toolkit - GATK (version 4.0.10.1)[40,41] to correct the biases in the quality scores assigned by the sequencer. The final recalibrated BAM files were then used for further downstream analysis. The overview of the mapping and variant calling steps is presented in Fig. 3.
+
+![Fig. 3](https://media.springernature.com/lw685/springer-static/image/art%3A10.1038%2Fs41597-024-04291-z/MediaObjects/41597_2024_4291_Fig3_HTML.png)
 
 **Fig. 3.** Overview of the sequence alignment, variant calling and variant filtration process.
 
@@ -92,6 +98,8 @@ To determine the quality of SNP calling from the high-throughput sequencing data
 The proportion of singleton SNPs in the overall population for this study was 13.64% while the unimproved chicken populations have higher percentages compared to the improved populations (Table 2b). These reflect the genetic diversity between the studied chicken populations. In addition, smaller sample size may be also responsible for a large proportion of singleton SNPs[55].
 
 We observed an average of 1 SNP in every 57 base pairs in 10 kb non-overlapping windows across the studied genome. Indigenous chicken species exhibit higher SNP density mainly due to their greater genetic diversity, exposure to varied environmental conditions and more natural settings or less controlled breeding compared to the commercial breeds[53,56,57]. The SNP density across various chromosomes including the sex chromosomes (Z and W) from our study is detailed in Supplementary Table 3 and illustrated in Fig. 4.
+
+![Fig. 4](https://media.springernature.com/lw685/springer-static/image/art%3A10.1038%2Fs41597-024-04291-z/MediaObjects/41597_2024_4291_Fig4_HTML.png)
 
 **Fig. 4.** Chromosome-wise SNP distribution heat map across the Bangladeshi native chicken genome based on more than 22 M identified SNPs. The x-axis represents the chromosome length (Mb) and the y-axis denotes chromosome number.
 

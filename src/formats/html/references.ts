@@ -1,6 +1,6 @@
 /**
- * @fileoverview A publisher page's reference list → `Reference[]`. Entries are the
- * items of the section's longest list (or its repeated entry elements); each keeps its
+ * @fileoverview A publisher page's reference lists → `Reference[]`. A list's entries are
+ * the items of its section's longest list (or its repeated entry elements); each keeps its
  * printed label and citation text, with the lookup links publishers append ("Google
  * Scholar", "PubMed", "CrossRef") left out of the text but mined for identifiers.
  * @module src/formats/html/references
@@ -99,8 +99,35 @@ function citationText(entry: Element, labelEl: Element | undefined, ctx: HtmlCon
   return trimTrailing(markdown, /[\s|,;]/);
 }
 
-/** References from the nodes of a References section. */
-export function extractReferences(nodes: Node[], ctx: HtmlContext): Reference[] {
+/** The DOI or PubMed ID in a Highwire resolver link: `/lookup/external-ref?access_num=31774959&link_type=MED`. */
+function resolverId(href: string, linkType: 'DOI' | 'MED'): string | undefined {
+  if (!/\/external-ref\?/i.test(href)) return;
+  const query = new URLSearchParams(href.slice(href.indexOf('?') + 1));
+  return query.get('link_type') === linkType ? (query.get('access_num') ?? undefined) : undefined;
+}
+
+/** A link to a lookup service, or an unfilled `{openurl}` template, rather than to the cited work's own page. */
+const LOOKUP_LINK =
+  /scholar\.google|pubmed|ncbi\.nlm\.nih\.gov|crossref\.org|doi\.org|\/lookup\/(?:external-ref|google-scholar)\b|(?:\{|%7B)openurl(?:\}|%7D)/i;
+
+/**
+ * References from a page's reference lists, each given as its nodes, in page order. An
+ * entry whose label and text repeat an earlier one is a second copy of the list.
+ */
+export function extractReferences(lists: Node[][], ctx: HtmlContext): Reference[] {
+  const seen = new Set<string>();
+  return lists
+    .flatMap((nodes) => readList(nodes, ctx))
+    .filter(({ label = '', text }) => {
+      const key = `${label}\n${text}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+/** The entries of one reference list. */
+function readList(nodes: Node[], ctx: HtmlContext): Reference[] {
   return entries(nodes, ctx).flatMap((entry) => {
     const labelEl = Array.from(entry.querySelectorAll('*')).find((el) =>
       nameTokens(el.getAttribute('class')).some((t) => LABEL_TOKENS.has(t)),
@@ -123,11 +150,21 @@ export function extractReferences(nodes: Node[], ctx: HtmlContext): Reference[] 
     const doi =
       normalizeDoi(
         hrefs
-          .map((h) => /doi\.org\/(10\.\d{4,9}\/[^?#\s]+)/i.exec(safeDecode(h))?.[1])
+          .map(
+            (h) =>
+              /doi\.org\/(10\.\d{4,9}\/[^?#\s]+)/i.exec(safeDecode(h))?.[1] ?? resolverId(h, 'DOI'),
+          )
           .find(Boolean),
-      ) ?? normalizeDoi(doiInText(plain));
+      ) ??
+      normalizeDoi(entry.querySelector('[data-doi]')?.getAttribute('data-doi') ?? undefined) ??
+      normalizeDoi(doiInText(plain));
     const pmid = hrefs
-      .map((h) => /pubmed(?:\.ncbi\.nlm\.nih\.gov|\/)\/?(\d{4,9})\b|[?&]list_uids=(\d+)/i.exec(h))
+      .map((h) => {
+        const link = /pubmed(?:\.ncbi\.nlm\.nih\.gov|\/)\/?(\d{4,9})\b|[?&]list_uids=(\d+)/i.exec(
+          h,
+        );
+        return link?.[1] ?? link?.[2] ?? /^\d{4,9}$/.exec(resolverId(h, 'MED') ?? '')?.[0];
+      })
       .find(Boolean);
     const pmcid = hrefs
       .map((h) => /\/(PMC\d+)\b/i.exec(h)?.[1])
@@ -135,13 +172,7 @@ export function extractReferences(nodes: Node[], ctx: HtmlContext): Reference[] 
       ?.toUpperCase();
     // The ID the entry prints, its version kept, ahead of one a link names.
     const arxiv = arxivInText(plain) ?? hrefs.map(arxivFromUrl).find(Boolean);
-    const url = doi
-      ? undefined
-      : hrefs.find(
-          (h) =>
-            /^https?:/i.test(h) &&
-            !/scholar\.google|pubmed|ncbi\.nlm\.nih\.gov|crossref\.org|doi\.org/i.test(h),
-        );
+    const url = doi ? undefined : hrefs.find((h) => /^https?:/i.test(h) && !LOOKUP_LINK.test(h));
     const id =
       entry.getAttribute('id') ?? entry.querySelector('[id]')?.getAttribute('id') ?? undefined;
     return [
@@ -150,7 +181,7 @@ export function extractReferences(nodes: Node[], ctx: HtmlContext): Reference[] 
         ...(label && { label }),
         text,
         ...(doi && { doi }),
-        ...(pmid && { pmid: pmid[1] ?? pmid[2] }),
+        ...(pmid && { pmid }),
         ...(pmcid && { pmcid }),
         ...(arxiv && { arxiv }),
         ...(url && { url }),

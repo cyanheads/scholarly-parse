@@ -16,7 +16,14 @@ import {
   oddBackslashesBefore,
   underscoresInert,
 } from './escape.js';
-import { charClass, type DelimiterRun, readInline, wordSide } from './read-inline.js';
+import {
+  charClass,
+  type DelimiterRun,
+  FORMULA_ALT,
+  isFormulaImage,
+  readInline,
+  wordSide,
+} from './read-inline.js';
 import {
   autolinkAt,
   codeSpanAt,
@@ -103,7 +110,7 @@ function scriptGroup(markdown: string): string {
  * or as `escapeInline` writes it, renders as an autolink. A bracket in the text with no
  * partner, or in a pair a `(` follows, is escaped, and so is a backslash the trim leaves at
  * its end, so the link's own brackets enclose the whole text; a link the text holds is
- * written as its text: links do not nest.
+ * written as its text: links do not nest. A formula's image, which link text can hold, stays.
  */
 export function link(markdown: string, url: string | undefined): string {
   const target = url?.trim();
@@ -154,11 +161,17 @@ function joinTouchingCode(markdown: string): string {
  * Link text with a backslash before each bracket that {@link pairBrackets} leaves unpaired,
  * and before both brackets of a pair a `(` follows: in link text such a pair can only be
  * text that spells a link once the links in it are written as text, and links do not nest.
- * Brackets inside inline math are TeX, so they are left as written.
+ * A formula's image keeps its brackets, and those inside inline math are TeX, so they are
+ * left as written.
  */
 function escapeUnpaired(markdown: string): string {
   const { pairs, unpaired } = pairBrackets(markdown, { skipMath: true });
-  const linkLike = [...pairs].filter(([, close]) => markdown.charAt(close + 1) === '(').flat();
+  const linkLike = [...pairs]
+    .filter(
+      ([open, close]) =>
+        markdown.charAt(close + 1) === '(' && !isFormulaImage(markdown, open, close),
+    )
+    .flat();
   return insertBackslashes(
     markdown,
     [...unpaired, ...linkLike].sort((a, b) => a - b),
@@ -208,6 +221,10 @@ function unlinkText(markdown: string): string {
         if (close === undefined || markdown.charAt(close + 1) !== '(') break;
         LINK_DESTINATION.lastIndex = close + 2;
         if (!LINK_DESTINATION.test(markdown)) break;
+        if (isFormulaImage(markdown, start, close)) {
+          end = LINK_DESTINATION.lastIndex;
+          break;
+        }
         destinations.set(close, LINK_DESTINATION.lastIndex);
         text = '';
         break;
@@ -228,11 +245,20 @@ function unlinkText(markdown: string): string {
   return out + markdown.slice(at);
 }
 
+/** An image at a web address, or nothing for any other target: a relative file name leads nowhere from the Markdown. */
+export function image(alt: string, url: string | undefined): string {
+  const target = url?.trim() ?? '';
+  return /^https?:/i.test(target) ? `!${link(escapeText(alt), target)}` : '';
+}
+
 /**
- * Where a formula stands that the source publishes only as an image: its content is not
- * in the text, and the marker keeps the sentence around it from reading as complete.
+ * Where a formula stands that the source publishes only as an image: the image, or the
+ * marker `[formula]` when the source gives it no web address. Its content is not in the
+ * text, and either keeps the sentence around it from reading as complete.
  */
-export const FORMULA_IMAGE = '[formula]';
+export function formulaImage(url: string | undefined): string {
+  return image(FORMULA_ALT, url) || `[${FORMULA_ALT}]`;
+}
 
 /** Inline math: `$tex$`. Empty TeX renders nothing. */
 export function inlineMath(tex: string): string {
@@ -270,7 +296,9 @@ const LINK_DESTINATION =
  * - A bare URL that an escape, a marker, or a link after it would join is written as an
  *   explicit link to the URL as the source has it (`bareUrlReader`), unless it stands inside
  *   link text, where GFM links no bare URL.
- * - A `!` before a link is escaped, so the link does not read as an image.
+ * - A `!` before a link is escaped, so the link does not read as an image, except in the
+ *   exact form {@link formulaImage} writes. Source text that spells that form gains
+ *   nothing: a document can already name any address as a formula's image.
  * - A `_` that emphasis could open or close at, which only `subscript` leaves bare (`*k*_1`,
  *   `a _2`, `y_{ab}`), is escaped ({@link escapeLiveUnderscores}); one with a letter or
  *   digit on both sides (`H_2O`) stays, as in `escapeInline`.
@@ -547,12 +575,14 @@ function endsInControlWord(markdown: string, end: number): boolean {
 /**
  * Markdown with a backslash before each `!` that would make the link after it an image,
  * its brackets paired as a renderer with math support pairs them or as one without does.
- * Every `](` left in it opens a destination `link` writes.
+ * A formula's own image keeps its `!`. Every `](` left in it opens a destination `link`
+ * writes.
  */
 function escapeImageOpeners(markdown: string): string {
   const bangs = new Set<number>();
   for (const skipMath of [false, true]) {
     for (const [open, close] of pairBrackets(markdown, { skipMath }).pairs) {
+      if (isFormulaImage(markdown, open, close)) continue;
       if (markdown.charAt(close + 1) === '(' && markdown.charAt(open - 1) === '!') {
         let backslashes = 0;
         while (markdown.charAt(open - 2 - backslashes) === '\\') backslashes++;

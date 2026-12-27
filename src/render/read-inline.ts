@@ -8,6 +8,7 @@
  * @module src/render/read-inline
  */
 import { literalEnd } from './bare-url.js';
+import { oddBackslashesBefore } from './escape.js';
 import {
   autolinkAt,
   codeSpanAt,
@@ -70,12 +71,35 @@ export interface DelimiterRun {
   start: number;
 }
 
-/** What reading inline Markdown gives: its plain text, and every delimiter run with what is left of it. */
+/** Where a link stands: its `[` at `start`, the `]` ending its text at `close`, and the end of its destination. */
+export interface LinkSpan {
+  close: number;
+  end: number;
+  start: number;
+}
+
+/** What reading inline Markdown gives: its plain text, its images, and every delimiter run with what is left of it. */
 export interface InlineReading {
+  /** The images outside any link's text, in order. */
+  images: LinkSpan[];
   /** Each inline formula's first and last `$`, each mapped to the other. */
   math: Map<number, number>;
   runs: DelimiterRun[];
   text: string;
+}
+
+/** The alternative text of a formula's image, and the word its marker holds. */
+export const FORMULA_ALT = 'formula';
+
+/** True when the brackets at `open` and `close` are those of a formula's image, as `formulaImage` writes it. */
+export function isFormulaImage(markdown: string, open: number, close: number): boolean {
+  return (
+    close === open + 1 + FORMULA_ALT.length &&
+    markdown.startsWith(FORMULA_ALT, open + 1) &&
+    markdown.charAt(open - 1) === '!' &&
+    !oddBackslashesBefore(markdown, open - 1) &&
+    /^\(https?:/i.test(markdown.slice(close + 1, close + 8))
+  );
 }
 
 /** Where inline markup can start, or a link's text end. */
@@ -101,8 +125,9 @@ export interface ReadOptions {
 /**
  * Inline Markdown this package emits, read left to right in one pass. In the text, code
  * span content comes out as written, and inline math with its dollars; a link and an
- * autolink leave their text; a backslash escape leaves its character; emphasis, strong,
- * and strikethrough markers are removed in pairs, and one with no partner stays.
+ * autolink leave their text, and a formula's image its marker, `[formula]`; a backslash
+ * escape leaves its character; emphasis, strong, and strikethrough markers are removed in
+ * pairs, and one with no partner stays.
  *
  * A link's text is read in place, its brackets paired beforehand by `pairBrackets` with
  * inline math read as a span, as here and as `link` balances them, and its emphasis pairs
@@ -115,6 +140,7 @@ export function readInline(
   { intended = false, unstick }: ReadOptions = {},
 ): InlineReading {
   const out: string[] = [];
+  const images: LinkSpan[] = [];
   /** Every delimiter run, to write back once paired. */
   const runs: DelimiterRun[] = [];
   const math = new Map<number, number>();
@@ -218,9 +244,15 @@ export function readInline(
       const open = char === '!' ? start + 1 : start;
       const link = linkAt(markdown, open, pairs, limit);
       if (link) {
-        links.push(link);
-        scopes.push([]);
-        end = open + 1;
+        if (char === '!' && links.length === 0) images.push({ ...link, start: open });
+        if (isFormulaImage(markdown, open, link.close)) {
+          out.push(markdown.slice(open, link.close + 1));
+          end = link.end;
+        } else {
+          links.push(link);
+          scopes.push([]);
+          end = open + 1;
+        }
       } else {
         out.push(char);
       }
@@ -231,7 +263,7 @@ export function readInline(
   out.push(markdown.slice(at));
   for (const scope of scopes) pairScope(scope, intended, first ?? '*');
   for (const run of runs) out[run.piece] = run.char.repeat(run.left);
-  return { math, runs, text: out.join('') };
+  return { images, math, runs, text: out.join('') };
 }
 
 /**

@@ -18,6 +18,8 @@ Over recent years, pretrained language models have enabled large improvements in
 
 **Contribution 2: *ColPali*.** We propose a novel concept and model architecture based on Vision Language Models (VLMs) to efficiently index documents purely from their visual features, allowing for subsequent fast query matching with late interaction mechanisms (Khattab & Zaharia, 2020). Our method, *ColPali*, significantly outperforms all other retrieval systems on *ViDoRe* while being fast and end-to-end trainable. These results demonstrate the potential and the many benefits of this novel *Retrieval in Vision Space* concept, which could significantly alter the way document retrieval is approached in the industry moving forward. We release all resources at <https://hf.co/vidore>.
 
+![Figure 1](https://arxiv.org/html/2407.01449v6/images/final_architecture.png)
+
 **Figure 1.** *ColPali* simplifies document retrieval w.r.t. standard retrieval methods while achieving stronger performances with better latencies. Latencies and results are detailed in section 5 and subsection B.4.
 
 ## 2 Problem Formulation & Related Work
@@ -94,6 +96,8 @@ Existing benchmarks for contrastive vision-language models primarily evaluate re
 
 **Results.** From a performance perspective, best results are obtained by combining the `Unstructured` parser with visual information, either from captioning strategies or by running OCR on the visual elements (Table 2). Little difference is seen between BM25 and BGE-M3 embeddings highlighting the visual information bottleneck. Contrastive VLMs lag behind. Beyond retrieval performance (R1), the indexing latencies (R2) reported in Figure 2 illustrate that PDF parsing pipelines can be very lengthy, especially when incorporating OCR or captioning strategies. Querying latencies at runtime (R3) are very good for all evaluated systems ($\leq 22$ ms on a NVIDIA L4) due to fast query encoding and cosine similarity matching.
 
+![Figure 2](https://arxiv.org/html/2407.01449v6/latency_comparison.svg)
+
 **Figure 2.** Offline document indexing with *ColPali* is much simpler and faster compared to standard retrieval methods. The PDF Parser results are obtained following the *Unstructured* settings with BGE-M3 detailed in subsection 3.2. All indexing speeds are averaged per-page latencies. More details in subsection B.4
 
 ## 4 Late interaction based Vision Retrieval
@@ -169,6 +173,8 @@ We show performance is achieved iteratively through the combination of three fac
 **Token pooling.** Token pooling (Clavié et al., 2024) is a CRUDE-compliant method (document addition/deletion-friendly) that aims amountto reduce the amount of multi-vector embeddings. For ColPali, many image patches share redundant information, e.g. white background patches. By pooling these patches together, we can reduce the amount of embeddings while retaining most information. Retrieval performance with hierarchical mean token pooling on image embeddings is shown in Figure 3 (left). With a pool factor of 3, the total number of vectors is reduced by $66.7\%$ while $97.8\%$ of the original performance is maintained. We note that the Shift dataset—composed of the most text-dense documents—is a clear outlier, showcasing more information dense documents contain less redundant patches and may be prone to worse performance degradation with such pooling techniques.
 
 ### 5.3 Interpretability
+
+![Figure 3](https://arxiv.org/html/2407.01449v6/token_pooling_ndcg.svg)
 
 **Figure 3.** (Left: **Token Pooling**) Relative performance degradation when reducing the number of stored embeddings per document. (Right: **Interpretability**) For each term in a user query, *ColPali* identifies the most relevant document image patches (highlighted zones) and computes a query-to-page matching score.
 
@@ -288,7 +294,11 @@ To ensure comparison fairness, the latencies of the different retrieval systems 
 
 Examples of captions generated for visually rich document chunks with Claude-3 Sonnet are shown in Figure 5 and Figure 4. The prompt used for generating the description is the following:
 
+![Figure 4](https://arxiv.org/html/2407.01449v6/ex_figure_caption.png)
+
 **Figure 4.** Example from the “Energy” test set. **Caption:** *The image depicts the hourly energy generation profile, illustrating the contributions of various energy sources over 24 hours. The data is presented as a stacked bar chart, with the x-axis representing the hours of the day from 1 to 2, and the y-axis showing the average hourly generation in MW. The bars are segmented into different colors, each representing a distinct energy source: nuclear, bio, geothermal, solar, wind, hydro, natural gas, and other imports. The chart provides insights into the temporal variations in energy generation across different sources, highlighting the interplay between baseload and intermittent sources throughout the day.*
+
+![Figure 5](https://arxiv.org/html/2407.01449v6/ex_table_caption.png)
 
 **Figure 5.** Example from the “Government Reports” test set. **Caption:** *The image shows a table titled “System of Record” which outlines the different types of documents or records maintained across various systems or departments within an organization related to project management and construction. The rows list documents like project plans, budgets, schedules, contracts, purchase orders, invoices, change requests, bid submissions, drawings, manuals, meeting minutes, and reports. The columns indicate the system or department responsible for maintaining each record, such as County Servers, Project View, OnBase, CGI Advantage Financial System, and Purchasing Department. The table uses ”W” and ”T” markers to denote which system or department serves as the primary source (writer) or storage location (trailer) for each type of document.*
 
@@ -341,6 +351,8 @@ Examples of captions generated for visually rich document chunks with Claude-3 S
 
 In Figure 6, *ColPali* assigns a high similarity to all patches with the word *“Kazakhstan”* when given the token `<_Kazakhstan>`. Moreover, our model seems to exhibit world knowledge capabilities as the patch around the word *”Kashagan”*—an offshore oil field in Kazakhstan—also shows a high similarity score.
 
+![Figure 6](https://arxiv.org/html/2407.01449v6/images/similarity_maps/similarity_map_kazakhstan.png)
+
 **Figure 6.** Similarity of the image patches w.r.t. the underlined token in the user query. This example is from the *Shift* test set.
 
 It is also interesting to highlight that both this similarity map and the one displayed in Figure 3 (right) showcase a few white patches with high similarity scores. This behavior might first seem surprising as the white patches should not carry a meaningful signal from the original images. We believe the vectors associated with these patches share a similar role with the ViT registers (Darcet et al., 2023), i.e. these patches were repurposed for internal computations and stored the global information from the whole image.
@@ -371,51 +383,91 @@ This architecture preserves the contextual richness of deep language models whil
 
 **Energy**
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/energy_1.jpeg)
+
 **Figure.** Refer to caption
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/energy_1.jpeg)
 
 **Figure.** **Query**: What types of accounts or products allow investors to defer paying taxes?
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/energy_2.jpeg)
+
 **Figure.** **Query**: What is the estimated total savings for a PV system in Durham under the net metering (flat rate) billing option over the system’s useful life of 25 years?
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/energy_3.jpeg)
 
 **Figure.** **Query**: What is the projected peak electricity demand in California for the year 2030?
 
 **Artificial Intelligence**
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/ai_1.jpeg)
+
 **Figure.** Refer to caption
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/ai_1.jpeg)
 
 **Figure.** **Query**: What are some common outcome areas targeted by TAII for different age groups?
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/ai_2.jpeg)
+
 **Figure.** **Query**: What did the robot monitor to determine when to activate or deactivate the blower motor and blinker?
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/ai_3.jpeg)
 
 **Figure.** **Query**: What is the key approach used in the PDP architecture?
 
 **Healthcare Industry**
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/healthcare_1.jpeg)
+
 **Figure.** Refer to caption
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/healthcare_1.jpeg)
 
 **Figure.** **Query**: What is the chemical formula for the ferroelectric material Lead Zirconium Titanate (PZT)?
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/healthcare_2.jpeg)
+
 **Figure.** **Query**: What government entities are involved in public financing for healthcare in the US?
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/healthcare_3.jpeg)
 
 **Figure.** **Query**: What does the AVPU scale stand for in assessing the level of consciousness of a seriously ill child?
 
 **Government Reports**
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/gov_1.jpeg)
+
 **Figure.** Refer to caption
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/gov_1.jpeg)
 
 **Figure.** **Query**: What are some mandates for the EPA under the Pollution Prevention Act?
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/gov_2.jpeg)
+
 **Figure.** **Query**: What is the strategy of KPMG Hazem Hassan?
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/gov_3.jpeg)
 
 **Figure.** **Query**: What is the trust signal score for the consumer industry best-in-class archetype?
 
 **Shift**
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/shift_1.jpeg)
+
 **Figure.** Refer to caption
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/shift_1.jpeg)
 
 **Figure.** **Query**: Selon le graphique, quelle est la capacité d’import et la consommation réelle de carburants SAF (biocarburants durables pour l’aviation) prévues en 2050 ?
 
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/shift_2.jpeg)
+
 **Figure.** **Query**: Quelle partie de la production pétrolière du Kazakhstan provient de champs en mer ?
+
+![Figure](https://arxiv.org/html/2407.01449v6/images/dataset_samples/shift_3.jpeg)
 
 **Figure.** **Query**: Quels sont les pays ayant la plus grande part des découvertes cumulées de pétrole brut en 2020 (en milliers de barils, hors découvertes cumulées) ?
 

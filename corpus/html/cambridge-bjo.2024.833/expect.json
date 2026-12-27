@@ -36,5 +36,5 @@
     "## Abstract\n\n### Background\n\nThere is no clear evidence",
     "- [1] Chesney, E, Goodwin, GM, Fazel, S. Risks of all-cause"
   ],
-  "notContains": ["Chesney , E", "[Figure 1]"]
+  "notContains": ["Chesney , E", "\n[Figure 1]", " [Figure 1]"]
 }

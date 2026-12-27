@@ -11,7 +11,7 @@ import { escapeInline } from '../../render/escape.js';
 import {
   collapseInline,
   emphasis,
-  FORMULA_IMAGE,
+  formulaImage,
   inlineCode,
   inlineMath,
   link,
@@ -242,7 +242,7 @@ function inlineNode(node: XmlNode, ctx: JatsContext): string {
       const parts = formulaParts(node, ctx);
       if (!parts) return '';
       if ('tex' in parts) return inlineMath(parts.tex);
-      return 'text' in parts ? escapeInline(parts.text) : FORMULA_IMAGE;
+      return 'text' in parts ? escapeInline(parts.text) : formulaImage(parts.href);
     }
     case 'tex-math':
       return inlineMath(cleanTex(rawText(children)));

@@ -13,6 +13,7 @@ import { escapeInline, isSafeUrl } from '../../src/render/escape.js';
 import { toMarkdown, toSections, toText } from '../../src/render/index.js';
 import {
   emphasis,
+  formulaImage,
   inlineCode,
   inlineMath,
   joinInlineSeams,
@@ -360,6 +361,83 @@ describe('blocks', () => {
         { href: 'data.xlsx', type: 'supplement' },
       ]),
     ).toBe('**Figure 1.** A cell.\n\n**Supplementary material.** (file: data.xlsx)\n');
+  });
+
+  it('writes an image that has a web address ahead of its caption, and each image of several', () => {
+    const [a, b] = ['https://x.org/f1.png', 'https://x.org/f(2).png'];
+    const figures: Block[] = [
+      { caption: 'A cell.', href: a, label: 'Figure 1:', type: 'figure' },
+      { caption: 'Two panels.', href: a, hrefs: [a, b], label: 'Fig. [2]', type: 'figure' },
+      { href: a, type: 'figure' },
+      { caption: 'Embedded.', href: 'data:image/png;base64,AA', type: 'figure' },
+      { href: a, label: '(3)', type: 'formula' },
+    ];
+    expect(blocksMarkdown(figures).trimEnd().split('\n\n')).toEqual([
+      '![Figure 1](https://x.org/f1.png)',
+      '**Figure 1.** A cell.',
+      '![Fig. [2] (1 of 2)](https://x.org/f1.png)',
+      '![Fig. [2] (2 of 2)](https://x.org/f%282%29.png)',
+      '**Fig. [2].** Two panels.',
+      '![Figure](https://x.org/f1.png)',
+      '**Figure.** Embedded.',
+      '![formula](https://x.org/f1.png) (3)',
+    ]);
+  });
+
+  it('leaves images out of plain text: a figure keeps its caption, a formula its marker', () => {
+    const href = 'https://x.org/a.png';
+    const document = documentOf({
+      body: [
+        section('s1', {
+          blocks: [
+            { caption: 'A cell.', href, label: 'Figure 1', type: 'figure' },
+            { text: `where ${formulaImage(href)} is the rate.`, type: 'paragraph' },
+          ],
+        }),
+      ],
+    });
+    expect(toText(document).trim()).toBe('Figure 1. A cell.\n\nwhere [formula] is the rate.');
+  });
+
+  it('starts a list item whose figure comes first with its caption in plain text', () => {
+    const href = 'https://x.org/a.png';
+    const caption = 'A cell.';
+    const document = documentOf({
+      body: [
+        section('s1', {
+          blocks: [
+            {
+              items: [
+                [{ caption, href, label: 'Figure 1', type: 'figure' }],
+                [{ caption, href, hrefs: [href, href], label: 'Figure 2', type: 'figure' }],
+                [
+                  { href, type: 'figure' },
+                  { text: 'x = 1', type: 'code' },
+                ],
+                [{ href, type: 'figure' }],
+                [{ text: 'Last.', type: 'paragraph' }],
+              ],
+              ordered: true,
+              type: 'list',
+            },
+          ],
+        }),
+      ],
+    });
+    expect(toText(document, { metadata: false })).toBe(
+      '1. Figure 1. A cell.\n2. Figure 2. A cell.\n3. x = 1\n4.\n5. Last.\n',
+    );
+  });
+
+  it('reads a formula image as its marker inside a link, and as written inside code', () => {
+    const image = formulaImage('https://x.org/a.png');
+    expect(stripInline(`See ${image}, \`${image}\`, and [the ${image} rule](https://x.org).`)).toBe(
+      `See [formula], ${image}, and the [formula] rule.`,
+    );
+    const document = documentOf({
+      body: [section('s1', { blocks: [{ text: `Write \`${image}\`.`, type: 'paragraph' }] })],
+    });
+    expect(toText(document, { metadata: false })).toBe(`Write ${image}.\n`);
   });
 });
 

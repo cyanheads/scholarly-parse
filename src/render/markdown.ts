@@ -7,6 +7,7 @@ import type {
   AbstractKind,
   Block,
   BoxBlock,
+  FigureBlock,
   Footnote,
   Identifiers,
   ListBlock,
@@ -27,7 +28,7 @@ import {
   escapeTex,
   foldLineBreaks,
 } from './escape.js';
-import { FORMULA_IMAGE, joinInlineSeams, link } from './inline.js';
+import { formulaImage, image, joinInlineSeams, link } from './inline.js';
 
 /** What to include when rendering. Everything is included by default. */
 export interface MarkdownOptions {
@@ -348,6 +349,20 @@ function labeled(label: string | undefined, caption: string | undefined): string
   return [head, caption].filter(Boolean).join(' ');
 }
 
+/** A figure: each of its images that has a web address, named by its label, then its label and caption. */
+function renderFigure(figure: FigureBlock): string {
+  const name = figure.label?.replace(/[.:]\s*$/, '') ?? 'Figure';
+  const hrefs = figure.hrefs ?? [figure.href];
+  const images = hrefs.map((href, i) =>
+    image(hrefs.length > 1 ? `${name} (${i + 1} of ${hrefs.length})` : name, href),
+  );
+  const text =
+    figure.label || figure.caption || figure.alt
+      ? labeled(figure.label ?? 'Figure', figure.caption ?? escapeInline(figure.alt ?? ''))
+      : '';
+  return [...images, text].filter(Boolean).join('\n\n');
+}
+
 function renderLeaf(block: LeafBlock): string {
   switch (block.type) {
     case 'paragraph':
@@ -355,9 +370,7 @@ function renderLeaf(block: LeafBlock): string {
     case 'table':
       return renderTable(block);
     case 'figure':
-      return block.label || block.caption || block.alt
-        ? labeled(block.label ?? 'Figure', block.caption ?? escapeInline(block.alt ?? ''))
-        : '';
+      return renderFigure(block);
     case 'supplement': {
       const text = labeled(block.label ?? 'Supplementary material', block.caption);
       return block.href ? `${text} (file: ${escapeInline(block.href)})` : text;
@@ -365,8 +378,9 @@ function renderLeaf(block: LeafBlock): string {
     case 'formula': {
       const label = block.label?.replace(/^\((.*)\)$/, '$1').trim();
       if (block.tex) return displayMath(block.tex, label);
-      const body = block.text === undefined ? FORMULA_IMAGE : escapeInline(block.text);
-      return `${blockStart(body)}${label ? ` (${escapeInline(label)})` : ''}`;
+      const body =
+        block.text === undefined ? formulaImage(block.href) : blockStart(escapeInline(block.text));
+      return `${body}${label ? ` (${escapeInline(label)})` : ''}`;
     }
     case 'code': {
       const fence = codeFence(block.text);

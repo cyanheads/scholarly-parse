@@ -80,7 +80,7 @@ export interface Below {
   firstMathScript?: Element | undefined;
   /** The first whose class names an equation number (`number`, `label`, `eqno`, `note`). */
   firstNumbered?: Element | undefined;
-  /** `<img>`s, counted to 2. */
+  /** `<img>`s, counted to 2, the `<noscript>` copy after a lazily loaded one left out. */
   images: number;
   /** The {@link BELOW} kinds present. */
   kinds: number;
@@ -140,7 +140,8 @@ export function below(element: Element, ctx: HtmlContext): Below {
     const tag = tagOf(child);
     const inner = tag === 'template' ? undefined : below(child, ctx);
     facts.kinds |= kindsOf(child, tag) | (inner?.kinds ?? 0);
-    facts.images = Math.min(2, facts.images + (tag === 'img' ? 1 : 0) + (inner?.images ?? 0));
+    if (tag !== 'noscript' || facts.images === 0)
+      facts.images = Math.min(2, facts.images + (tag === 'img' ? 1 : 0) + (inner?.images ?? 0));
     facts.tables = Math.min(2, facts.tables + (tag === 'table' ? 1 : 0) + (inner?.tables ?? 0));
     facts.firstImage ??= tag === 'img' ? child : inner?.firstImage;
     facts.firstMath ??= tag === 'math' ? child : inner?.firstMath;

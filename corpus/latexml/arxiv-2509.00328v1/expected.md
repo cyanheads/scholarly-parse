@@ -8,6 +8,8 @@ arXiv: 2509.00328v1
 
 Vision-Language-Action (VLA) models are a promising path to realizing generalist embodied agents that can quickly adapt to new tasks, modalities, and environments. However, methods for interpreting and steering VLAs fall far short of classical robotics pipelines, which are grounded in explicit models of kinematics, dynamics, and control. This lack of mechanistic insight is a central challenge for deploying learned policies in real-world robotics, where robustness and explainability are critical. Motivated by advances in mechanistic interpretability for large language models, **we introduce the first framework for interpreting and steering VLAs via their internal representations, enabling direct intervention in model behavior at inference time.** We project feedforward activations within transformer layers onto the token embedding basis, identifying sparse semantic directions - such as *speed* and *direction* - that are causally linked to action selection. Leveraging these findings, we introduce a general-purpose activation steering method that modulates behavior in real time, without fine-tuning, reward signals, or environment interaction. We evaluate this method on two recent open-source VLAs, $\pi_{0}$ and OpenVLA, and demonstrate zero-shot behavioral control in simulation (LIBERO) and on a physical robot (UR5). **This work demonstrates that interpretable components of embodied VLAs can be systematically harnessed for control—establishing a new paradigm for transparent and steerable foundation models in robotics.**
 
+![Figure 1](https://arxiv.org/html/2509.00328v1/Graphic_DOWN_UPSIZED.png)
+
 **Figure 1.** **We present a framework for steering Vision-Language-Action (VLA) models.** We extract FFN vectors, project them to the VLA token space, cluster them by semantic alignment, and inject activations at inference time to modulate behavior. Our experiments demonstrate interpretable zero-shot control in both simulation (OpenVLA in LIBERO) and on a physical robot ($\pi_{0}$ on a UR5).
 
 > **Keywords:** Mechanistic Interpretability, Vision-Language-Action Models, Foundation Models for Robotics
@@ -58,9 +60,15 @@ During VLA training, a pre-trained VLM is fine-tuned to imitate the control acti
 
 **Action Tokens Appear in All VLA Layers.** We show the proportion of top-100 tokens which are action tokens for value vectors in each layer of the model (Figure 2b). For both OpenVLA and $\pi_{0}$, action tokens are most common at the final layer, but make up at least a few percent of every layer. This suggests that there is not a hard transition from “thinking about the task” in earlier layers to “thinking about control” in later layers. Instead, it appears VLA models learn to reason about and refine their control action predictions continuously, starting from their earliest computations.
 
+![Figure 2](https://arxiv.org/html/2509.00328v1/semantic_value_vectors.png)
+
 **Figure 2.** VLA training incorporates action tokens into FFN value vectors but retains semantic meanings from VLM pre-training.
 
+![(a)](https://arxiv.org/html/2509.00328v1/semantic_value_vectors.png)
+
 **(a).** **Meaningful patterns in top value vector tokens**. VLA training does not substantially change the proportion of FFN value vectors which have interpretable patterns (top lighter bars) and semantically meaningful patterns (bold bottom bars) in their top tokens.
+
+![(b)](https://arxiv.org/html/2509.00328v1/pi0_base_openvla_action_token_fraction_by_layer.png)
 
 **(b).** **Action tokens are incorporated into every layer of the VLA.** However, they make up the largest proportion of final layer value vectors.
 
@@ -68,9 +76,15 @@ During VLA training, a pre-trained VLM is fine-tuned to imitate the control acti
 
 After VLA pre-training, models generally need to be fine-tuned for a specific robot setup and set of tasks to realize good performance. To understand what happens to the value vectors during fine-tuning, we compared the base $\pi_{0}$-FAST model with a checkpoint fine-tuned on the DROID dataset [22]. We compared top tokens in the value vectors using a two-proportion z-test statistic to quantify the significance of an increase (or decrease) in the number of occurrences of each token between the two models. Our results are shown in Figure 3a and 3b. We find that action tokens account almost exclusively for the most significant differences between the two sets of value vectors, and that this shift occurs because the fine-tuned model develops a more uneven, specialized distribution across action tokens compared to the relatively flat distribution of the pre-trained model. There is also a modest boost to some of the most common tokens in the DROID task instructions: these tokens appear 1.2 times more frequently in the fine-tuned model value vectors than in the pre-trained ones (see the Appendix for more details). Overall, these results suggest that the main effect of fine-tuning is to re-wire the model to more easily produce action tokens utilized in the fine-tuning tasks and neglect the others, with only a modest effect on semantic tokens.
 
+![Figure 3](https://arxiv.org/html/2509.00328v1/droid_finetuning_difference_zscore_highlight_actions.png)
+
 **Figure 3.** Task fine-tuning mainly affects action tokens in FFN value vectors.
 
+![(a)](https://arxiv.org/html/2509.00328v1/droid_finetuning_difference_zscore_highlight_actions.png)
+
 **(a).** **Task fine-tuning mainly affects action tokens**. The most up-weighted and down-weighted tokens between the $\pi_{0}$-FAST and $\pi_{0}$-FAST-DROID-finetune models are action tokens.
+
+![(b)](https://arxiv.org/html/2509.00328v1/action_token_counts_pi0_fast_base_droid_sorted.png)
 
 **(b).** **Fine-tuning induces a more specialized (less general) distribution of action tokens across value vectors.**
 
@@ -100,13 +114,21 @@ This induces a residual shift $\Delta x=\text{FFN}_{\text{steered}}(x)-\text{FFN
 
 We evaluate our VLA steering method within the suite of ten long-horizon manipulation tasks making up the LIBERO-Long benchmark [23], visualized in Figure 4. Rollouts are seeded deterministically for reproducibility, enabling precise comparisons between baseline and intervention trajectories. All simulation experiments use the 7B-parameter OpenVLA model, with the fine-tuned LIBERO-Long checkpoint, implemented in PyTorch and executed on a NVIDIA H100 GPU.
 
+![Figure 4](https://arxiv.org/html/2509.00328v1/libero.png)
+
 **Figure 4.** **Sample tasks from LIBERO-Long.** Six representative long-horizon tasks - involving sequential manipulation goals such as object placement, containment, and appliance interaction.
 
 **Steering Motion Interventions.** To evaluate whether interpretable semantic structure in VLA value vectors can steer physical behavior, we construct *fast* and *slow* aligned clusters by manually selecting value vectors whose top-projected tokens reflect motion magnitude semantics. These clusters are injected into the model’s residual stream with a fixed coefficient, sweeping over cluster sizes $[10,20]$ and activation strengths $[2,4,6,8,10,20]$. Each configuration is evaluated over 10 long-horizon tasks, using 10 rollouts per task. The fast clusters consistently induce larger end-effector displacements across tasks, with an average improvement of 27.73% over slow clusters and maximum gains of 148.54% in some configurations. All 10 matched comparisons yield statistically significant differences ($p<0.001$, paired t-test), and effect sizes ($d=-0.091$ – $1.419$) suggest consistent directional influence. These results demonstrate that directional behavior can be modulated by activating semantically interpretable value vectors alone (Figure 5a).
 
+![Figure 5](https://arxiv.org/html/2509.00328v1/FAST.png)
+
 **Figure 5.** **Simulation results:** Steering OpenVLA with value vector interventions.
 
+![(a)](https://arxiv.org/html/2509.00328v1/FAST.png)
+
 **(a).** **Steering motion magnitude interventions.** The effect of fast and slow cluster interventions across cluster sizes and activation coefficients. Fast clusters consistently lead to larger end-effector displacement.
+
+![(b)](https://arxiv.org/html/2509.00328v1/UP.png)
 
 **(b).** **Temporal localization interventions.** Mean Y-displacement for *up*-cluster activations injected at early, late, and full model depths. Full clusters produce the largest average motion effects.
 
@@ -118,9 +140,15 @@ We also evaluate our VLA steering method using the 3B-parameter $\pi_{0}$-FAST V
 
 **Fine-Tuning.** Unlike benchmarks such as DROID, which use a standardized robot platform and include fine-tuned $\pi_{0}$-FAST checkpoints, our robot setup is not represented in the $\pi_{0}$-FAST training data and cannot reasonably perform tasks zero-shot. To enable meaningful evaluation, we fine-tune with LoRA [24] on small datasets collected from our robot. Although fine-tuning on a limited dataset may hinder generalization and steering capability, it enables controlled experimentation: we manage the full data collection process and can introduce variations and behaviors in the robot data that we wish to steer during evaluation. Crucially, we do not explicitly label these variations in the VLA prompt during training, allowing us to test whether the VLA can reproduce these specific behaviors through steering by associating them with high-level semantic concepts.
 
+![Figure 6](https://arxiv.org/html/2509.00328v1/low_high_transport_task.png)
+
 **Figure 6.** **Physical robot experiments:** Steering $\pi_{0}$ on a UR5.
 
+![(a)](https://arxiv.org/html/2509.00328v1/low_high_transport_task.png)
+
 **(a).** **Low/high transport.** The robot picks up a toy penguin and places it into a basket, with variations in the robot’s trajectory height during data collection.
+
+![(b)](https://arxiv.org/html/2509.00328v1/slow_fast_transport_task.png)
 
 **(b).** **Slow/fast transport.** The robot picks up a toy seal and places it onto a plate, with variations in the robot’s movement speed during data collection.
 
@@ -130,9 +158,15 @@ For both tasks, we evaluate steering interventions where we hand-select and upwe
 
 **Task Evaluation.** For *Low/High Transport*, we perform 10 independent rollouts for each steering variant and baseline and analyze the maximum height of the end-effector relative to the robot’s base over the course of the task. We then record the maximum height across 10 rollouts for each variant in Figure 7a. In *Slow/Fast Transport*, we focus on measuring the robot’s speed. To do this in a consistent manner we run inference for all steering variants and baselines simultaneously, but only execute the baseline predicted action with no intervention. We measure average end-effector displacement between each step along the trajectory across 10 rollouts for each variant and plot results in Figure 7b. More detailed analysis of individual trajectories for both tasks are in the Appendix.
 
+![Figure 7](https://arxiv.org/html/2509.00328v1/low_high_plot.png)
+
 **Figure 7.** **Physical robot experiments:** Binary control opposites.
 
+![(a)](https://arxiv.org/html/2509.00328v1/low_high_plot.png)
+
 **(a).** **Low/high transport.** Box plots for maximum end-effector height (cm) showing distribution across 10 rollouts for each steering intervention (intv.) and baseline.
+
+![(b)](https://arxiv.org/html/2509.00328v1/slow_fast_plot.png)
 
 **(b).** **Slow/fast transport.** Box plots for average end-effector displacement (mm) between each successive action showing distribution across 10 rollouts for each steering intervention (intv.) and baseline.
 
@@ -216,6 +250,8 @@ Following [8], we classified a value vector as meaningful if 4 of its top 30 pre
 
 To understand whether the contents of the task instructions in the DROID training dataset affected the value vectors of the model checkpoint fine-tuned on DROID data, we examined whether common instruction tokens became more common in the value vectors after fine-tuning. Specifically, we first tokenized all task instructions (including multiple alternative instructions for the same demonstration where available) using the PaliGemma tokenizer. We then took the top 200 most frequent instruction tokens and examined the number of times they appeared in the top-100 tokens for each value vector in the $\pi_{0}$-FAST and $\pi_{0}$-FAST-DROID-finetune model checkpoints. We assign a z-score to each token based on a two-proportion z-test and plot the results in 8. A positive z-score indicates the token is more common in the value vectors of $\pi_{0}$-FAST-DROID-finetune compared to $\pi_{0}$-FAST, while a negative score indicates that it is more rare in $\pi_{0}$-FAST-DROID-finetune. We find that the majority of the top instruction tokens are indeed more common in the $\pi_{0}$-FAST-DROID-finetune value vectors, with a mean z-score of 1.0 and a mean count ratio of 1.2. While some tokens do have negative z-scores, we hypothesize that these tokens may be even more common in the base $\pi_{0}$ training data instructions, which unfortunately we do not have access to. Overall, these results suggest that semantic instruction inputs during VLA training may contribute to these tokens being retained in the value vectors, despite the VLA model being trained to only output action tokens.
 
+![Figure 8](https://arxiv.org/html/2509.00328v1/droid_common_instructions_droid_finetuning_difference_zscore.png)
+
 **Figure 8.** **Common DROID instruction tokens become more common in the value vectors of a model fine-tuned on the DROID dataset.** The majority of the top-200 instruction tokens are more common in the value vectors of the $\pi_{0}$-FAST-DROID-finetune checkpoint, corresponding to a positive z-score (lying above the teal dashed line).
 
 ## Simulation Experiments
@@ -255,13 +291,21 @@ where $t_{i}$ are the top token indices for value vector $w_{\theta}^{(i)}$, $l_
 
 ## Appendix C Hardware Experiments
 
+![Figure 10](https://arxiv.org/html/2509.00328v1/robot_setup.png)
+
 **Figure 10.** **Robot Setup:** Our hardware experiments use a UR5 robot arm equipped with a Robotiq 2F-140 gripper. The setup includes two cameras: a static scene camera overlooking the workspace and a wrist-mounted camera facing the gripper.
 
 ### C.1 Data Collection Details
 
+![Figure 11](https://arxiv.org/html/2509.00328v1/scene_camera.png)
+
 **Figure 11.** Example of raw images that are input into $\pi_{0}$-FAST.
 
+![(a)](https://arxiv.org/html/2509.00328v1/scene_camera.png)
+
 **(a).** Scene Camera
+
+![(b)](https://arxiv.org/html/2509.00328v1/wrist_camera.png)
 
 **(b).** Wrist Camera
 
@@ -331,15 +375,27 @@ We use LoRA for fine-tuning $\pi_{0}$-FAST and adopt the default training config
 
 ### C.4 Steering Intervention Trajectories
 
+![Figure 12](https://arxiv.org/html/2509.00328v1/low_trajectories.png)
+
 **Figure 12.** **Low/High Transport:** End-effector height from 10 trajectories with low intervention (a) vs. high intervention (b). We plot the segment of the trajectory from when the robot picks up the penguin to when it releases it into the basket. Low interventions have a lower maximum height on average.
+
+![(a)](https://arxiv.org/html/2509.00328v1/low_trajectories.png)
 
 **(a).** Low Intervention
 
+![(b)](https://arxiv.org/html/2509.00328v1/high_trajectories.png)
+
 **(b).** High Intervention
+
+![Figure 13](https://arxiv.org/html/2509.00328v1/slow_fast_single_traj.png)
 
 **Figure 13.** **Slow/Fast Transport:** End-effector displacement (a) and cumulative end-effector displacement (b) over a single trajectory with slow intervention vs. high intervention. While it may be hard to compare displacement at each action step, the cumulative displacement shows how the slow intervention reduces displacement.
 
+![(a)](https://arxiv.org/html/2509.00328v1/slow_fast_single_traj.png)
+
 **(a).** End-effector Displacement
+
+![(b)](https://arxiv.org/html/2509.00328v1/slow_fast_single_traj_cumulative.png)
 
 **(b).** Cumulative End-effector Displacement
 

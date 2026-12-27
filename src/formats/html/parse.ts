@@ -352,7 +352,35 @@ function buildOutline(root: Element, titleHeading: Element | undefined, ctx: Htm
 // ─── Classification ─────────────────────────────────────────────────────────
 
 const REFERENCES_TITLE =
-  /^(?:references?(?: and notes| cited)?|bibliography|literature cited|works cited|reference list|cited literature|notes and references)$/i;
+  /^(?:(?:(?:online )?methods?|additional|supplement(?:ary|al)|supporting(?: information)?|extended data) references?|references?(?: and notes| cited)?|bibliography|literature cited|works cited|reference list|cited literature|notes and references)$/i;
+
+/** True for a section holding a reference list: by its title, or in the box Highwire marks as one, whatever its title. */
+function isReferenceList(raw: RawSection): boolean {
+  return (
+    REFERENCES_TITLE.test(plainTitle(raw)) ||
+    openedContainer(raw.heading)?.classList.contains('ref-list') === true
+  );
+}
+
+/** A reference section's content, one entry per list: a list under a lower heading of its own is a further list. */
+function referenceLists(raw: RawSection): Node[][] {
+  const own: RawSection = { ...raw, sections: [] };
+  const further: RawSection[] = [];
+  for (const sub of raw.sections) (isReferenceList(sub) ? further : own.sections).push(sub);
+  return [allNodes(own), ...further.flatMap(referenceLists)];
+}
+
+/**
+ * True when `heading` opens a box set beside `list`, the one the reference list's heading
+ * opens, and sharing a class with it. A manuscript can print its methods and figure legends
+ * after the references, each in a section box like the list's (Highwire's `section`); a
+ * summary card, recommendations, and page tools are boxes of another kind.
+ */
+function opensBoxBeside(heading: Element, list: Element | undefined): boolean {
+  const box = openedContainer(heading);
+  if (!box || !list || box === list || box.parentElement !== list.parentElement) return false;
+  return Array.from(box.classList).some((name) => list.classList.contains(name));
+}
 
 /** Page furniture that arrives with a heading of its own. */
 const FURNITURE_TITLE =
@@ -379,14 +407,19 @@ interface Classified {
   references: ReturnType<typeof extractReferences>;
 }
 
+/** A section's heading text without its closing colon or period. */
+function plainTitle(raw: RawSection): string {
+  return textOfElement(raw.heading).replace(/[:.]\s*$/, '');
+}
+
 /**
  * Sort the outline's top-level sections: abstracts ahead of the body, the reference
- * list, back matter by title, and furniture dropped. After the reference list only back
- * matter is kept; publishers put recommendations, comments, and licensing boxes there.
+ * lists, back matter by title, and furniture dropped. After the first reference list only
+ * back matter and the sections set beside that list are kept; publishers put
+ * recommendations, comments, and licensing boxes there.
  */
 function classify(outline: Outline, hasTitleHeading: boolean, ctx: HtmlContext): Classified {
   const result: Classified = { abstracts: [], back: [], body: [], references: [] };
-  const plainTitle = (raw: RawSection) => textOfElement(raw.heading).replace(/[:.]\s*$/, '');
   const hasAbstractHeading = outline.sections.some(
     (s) => abstractKind(plainTitle(s)) !== undefined,
   );
@@ -419,20 +452,23 @@ function classify(outline: Outline, hasTitleHeading: boolean, ctx: HtmlContext):
 
   let seenAbstract = false;
   let seenBody = false;
-  let afterReferences = false;
+  let listBox: Element | undefined;
+  const lists: Node[][] = [];
   const queue = outline.sections.slice(outline.beforeTitle);
   for (let at = 0; at < queue.length; at++) {
     const raw = queue[at] as RawSection;
     const title = plainTitle(raw);
     // With an abstract heading on the page, headings ahead of it belong to the byline (author names, article type).
     if (hasAbstractHeading && !seenAbstract && !abstractKind(title)) continue;
-    if (REFERENCES_TITLE.test(title)) {
-      if (result.references.length === 0) result.references = extractReferences(allNodes(raw), ctx);
-      afterReferences = true;
+    if (isReferenceList(raw)) {
+      if (lists.length === 0) listBox = openedContainer(raw.heading);
+      for (const list of referenceLists(raw)) lists.push(list);
       continue;
     }
     const kind = kindFromTitle(title);
-    if (FURNITURE_TITLE.test(title) || (afterReferences && !kind)) {
+    const afterReferences = lists.length > 0;
+    const pastArticle = afterReferences && !kind && !opensBoxBeside(raw.heading, listBox);
+    if (FURNITURE_TITLE.test(title) || pastArticle) {
       // Furniture with a box of its own: what follows the box, before the next heading, is article text.
       const container = openedContainer(raw.heading);
       if (container && !afterReferences) {
@@ -481,6 +517,7 @@ function classify(outline: Outline, hasTitleHeading: boolean, ctx: HtmlContext):
       seenBody = true;
     }
   }
+  result.references = extractReferences(lists, ctx);
   result.abstracts.sort((a, b) => Number(b.kind === 'main') - Number(a.kind === 'main'));
   return result;
 }

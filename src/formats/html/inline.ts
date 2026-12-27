@@ -21,7 +21,7 @@ import { escapeInline } from '../../render/escape.js';
 import {
   collapseInline,
   emphasis,
-  FORMULA_IMAGE,
+  formulaImage,
   inlineCode,
   inlineMath,
   link,
@@ -261,7 +261,7 @@ function inlineNode(node: Node, ctx: HtmlContext, inTex: boolean): string {
     case 'br':
       return ' ';
     case 'img':
-      return formulaImage(node, ctx) ? FORMULA_IMAGE : '';
+      return inlineFormulaImage(node, ctx);
     case 'picture':
       return '';
     // Block-shaped elements met inline: keep their words apart.
@@ -316,22 +316,37 @@ export function warnImageFormula(ctx: HtmlContext, href: string, id: string | un
   ctx.diag.warn('math-without-tex', `A formula is published only as an image (${href})`, id);
 }
 
+/** An image's address. One loaded lazily keeps it in `data-src`, over a `data:` placeholder in `src`. */
+export function imageHref(image: Element | undefined, ctx: HtmlContext): string | undefined {
+  const src =
+    image?.getAttribute('data-src') ??
+    image?.getAttribute('src') ??
+    image?.getAttribute('srcset')?.split(/\s+/)[0];
+  if (!src || src.startsWith('data:')) return;
+  return resolveUrl(src, ctx.baseUrl);
+}
+
+/** The address of a formula's image: a `data:` one is the formula itself when the image names no other. */
+export function formulaImageHref(image: Element | undefined, ctx: HtmlContext): string | undefined {
+  return imageHref(image, ctx) ?? (image?.getAttribute('src') || undefined);
+}
+
 /**
- * True for an image that is a formula's only form: it sits in an element whose class
- * names a formula or equation (PLOS's `<span class="inline-formula">`), and that element
- * carries no MathML, math source, or TeX. Such an image is reported once, here.
+ * An image that is a formula's only form, and nothing for any other: it sits in an element
+ * whose class names a formula or equation (PLOS's `<span class="inline-formula">`), and
+ * that element carries no MathML, math source, or TeX. Such an image is reported once, here.
  */
-function formulaImage(img: Element, ctx: HtmlContext): boolean {
+function inlineFormulaImage(img: Element, ctx: HtmlContext): string {
   const container = formulaContainer(img);
-  const src = img.getAttribute('src');
-  if (!container || !src || below(container, ctx).kinds & (BELOW.math | BELOW.mathScript))
-    return false;
-  warnImageFormula(ctx, resolveUrl(src, ctx.baseUrl), container.getAttribute('id') ?? undefined);
-  return true;
+  const href = formulaImageHref(img, ctx);
+  if (!container || !href || below(container, ctx).kinds & (BELOW.math | BELOW.mathScript))
+    return '';
+  warnImageFormula(ctx, href, container.getAttribute('id') ?? undefined);
+  return formulaImage(href);
 }
 
 /** The nearest of an image's three closest ancestors whose class names a formula or equation. */
-function formulaContainer(img: Element): Element | undefined {
+export function formulaContainer(img: Element): Element | undefined {
   let element = img.parentElement;
   for (let depth = 0; element && depth < 3; depth++, element = element.parentElement) {
     const tokens = nameTokens(element.getAttribute('class'));

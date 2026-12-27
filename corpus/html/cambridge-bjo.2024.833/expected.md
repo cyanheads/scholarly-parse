@@ -129,6 +129,8 @@ The authors assert that all procedures contributing to this work comply with the
 
 Between 15 September 2022 and 29 March 2023, 64 people were referred into the study, of whom 48 people were deemed eligible and consented to participate, equating to a consent rate of 75%. Of the 48 who met eligibility criteria and were randomised, 24 were allocated to perinatal ESGs + TAU, and 24 to TAU alone. Four months post randomisation, 92% of participants in both arms completed the 4-month follow-up assessment. A CONSORT diagram displaying participant flow is displayed in Fig. 1.
 
+![Figure 1](https://static.cambridge.org/binary/version/id/urn:cambridge.org:id:binary:20241223113110527-0237:S2056472424008330:S2056472424008330_fig1.png?pub-status=live)
+
 **Figure 1.** CONSORT diagram capturing participant flow. BPD, borderline personality disorder; CONSORT, Consolidated Standards of Reporting Trials; ESG, emotional skills group.
 
 Baseline characteristics of the recruited sample are displayed in Table 1. The trial's arms were well balanced on participant characteristics. The majority of participants (71%) were White; 17% were from mixed/multiple ethnic groups, 10% were Black, and 2% reported being from another ethnic group. The median number of BPD symptoms was 9 (where the maximum score is 9) and median CORE-10 score was 25, corresponding to moderately severe levels of emotional distress.
