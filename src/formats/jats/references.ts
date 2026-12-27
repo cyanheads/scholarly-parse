@@ -126,7 +126,10 @@ function addForm(parts: ReferencePart[], form: 'element' | 'mixed', citation: Xm
 }
 
 /** What tells one work from another: a citation's text prints each of these its fields give. */
-const TELLING_FIELDS = ['surname', 'article-title', 'year', 'fpage'] as const;
+const TELLING_FIELDS = ['surname', 'article-title', 'year', 'fpage'];
+
+/** The fields that place a work without its title, which chemistry journals leave out of the printed form. */
+const PLACING_FIELDS = ['surname', 'year', 'fpage'];
 
 /**
  * The words of `text`, however it is punctuated, cased, or accented. Accents come off one
@@ -139,13 +142,26 @@ function wordsOf(text: string): string[] {
 
 /**
  * True when a part's text prints every word of its fields' first surname, title, year, and
- * first page. Held to words rather than a substring, the check reads each form once.
+ * first page, or of all but the title when it has the rest. A printed year can carry the
+ * letter that tells an author's works of that year apart (`2005a`). Held to words rather
+ * than a substring, the check reads each form once.
  */
 function citesOneWork({ element, mixed }: ReferencePart): boolean {
   if (!element || !mixed) return false;
-  const told = TELLING_FIELDS.flatMap((tag) => wordsOf(text(findAllDescendants(element, tag)[0])));
-  const printed = new Set(wordsOf(citationMarkdown(mixed)));
-  return told.length > 0 && told.every((word) => printed.has(word));
+  const printed = new Set(
+    wordsOf(citationMarkdown(mixed)).flatMap((word) =>
+      /^\d{4}[a-z]$/.test(word) ? [word, word.slice(0, 4)] : [word],
+    ),
+  );
+  const given = new Map(
+    TELLING_FIELDS.map((tag) => [tag, wordsOf(text(findAllDescendants(element, tag)[0]))]),
+  );
+  const prints = (tag: string) => given.get(tag)?.every((word) => printed.has(word));
+  const told = TELLING_FIELDS.filter((tag) => given.get(tag)?.length);
+  return (
+    (told.length > 0 && told.every(prints)) ||
+    PLACING_FIELDS.every((tag) => told.includes(tag) && prints(tag))
+  );
 }
 
 /**
@@ -686,8 +702,11 @@ function renderMixedCitation(node: XmlNode, formulas: string[]): string {
       if (raw.trim() === '') {
         gap += raw;
       } else {
-        const wrapperEnd = NAME_WRAPPER_TAGS.has((previous && tagNameOf(previous)) ?? '');
-        rendered.push(wrapperEnd && /^[.,:;]/.test(raw) ? raw : gap + raw);
+        const before = (previous && tagNameOf(previous)) ?? '';
+        const closesUp =
+          (NAME_WRAPPER_TAGS.has(before) && /^[.,:;]/.test(raw)) ||
+          (before === 'label' && /^[)\].,:;]/.test(raw));
+        rendered.push(closesUp ? raw : gap + raw);
         gap = '';
         previous = undefined;
       }

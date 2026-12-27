@@ -652,6 +652,24 @@ describe('a reference that cites several works', () => {
     expect(referenceOf(mixed + element)).toEqual([wheat]);
   });
 
+  it('knows the two forms of one work when the printed one letters its year or leaves out its title', () => {
+    const doe = (title: string) =>
+      `<element-citation><name><surname>Doe</surname><given-names>J.</given-names></name><article-title>${title}</article-title><source>J Cats</source><year>2005</year><volume>3</volume><fpage>12</fpage></element-citation>`;
+    const printed = (citation: string) => `<mixed-citation>${citation}</mixed-citation>`;
+    for (const citation of [
+      'Doe, J. (2005a). On cats. J Cats 3, 12-19.',
+      'Doe J., J Cats 2005, 3, 12.',
+    ])
+      expect(referenceOf(doe('On cats') + printed(citation)).map((r) => r.text)).toEqual([
+        citation,
+      ]);
+    // Neither the year alone nor a year and an author tell one work from another.
+    for (const citation of ['Doe J., J Cats 2005, 3, 47.', 'Roe R., J Cats 2005, 3, 12.'])
+      expect(referenceOf(doe('On cats') + printed(citation))[0]?.text).toBe(
+        `Doe J. On cats. J Cats. 2005;3:12. ${citation}`,
+      );
+  });
+
   it('reads each citation-alternatives as one work', () => {
     const alternatives = (surname: string, doi: string) =>
       `<citation-alternatives><element-citation><name><surname>${surname}</surname></name><year>2020</year>` +
@@ -688,6 +706,9 @@ describe('a reference that cites several works', () => {
 
   it('spaces a label from the text set straight after it', () => {
     expect(mixedCitation('<label>2</label>Doe J. Nature 2020.')).toBe('2 Doe J. Nature 2020.');
+    expect(mixedCitation('(<label>a</label>) Doe J.')).toBe('(a) Doe J.');
+    expect(mixedCitation('[<label>1</label>] Doe J.')).toBe('[1] Doe J.');
+    expect(mixedCitation('<label>1</label>: Doe J.')).toBe('1: Doe J.');
   });
 
   it('reads a reference in time linear in its citations and in the length of two that touch', async () => {
