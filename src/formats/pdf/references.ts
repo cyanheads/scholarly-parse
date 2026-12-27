@@ -8,13 +8,15 @@ import { arxivInText } from '../../model/arxiv.js';
 import type { Reference } from '../../model/document.js';
 import { doiInText } from '../../model/doi.js';
 import { smallest } from '../../model/extremes.js';
-import { joinLines, lineMarkdown } from './inline.js';
+import { quantile } from '../../model/lists.js';
 import { byColumn, type Layout, type Line } from './layout.js';
 import { isCaptionStart } from './lines.js';
+import { inColumns } from './reference-columns.js';
+import { entryNumber, isShortList, numberedStarts } from './reference-numbers.js';
+import { entryText } from './reference-text.js';
 
-/** An entry's printed number: `[n]`, `n.` or `n)` (before a space, a capital, or a bracket), or a bare `n`. */
-const NUMBERED_ENTRY =
-  /^\s*(?:\[(\d{1,4})\]|(\d{1,4})[.)](?=\s|\p{Lu}|[[(])|(\d{1,4})(?=\s+[\p{L}"“‘'(]))\s*/u;
+/** A PubMed ID after its label: PLOS prints `PMID: 15083155`, JMIR `[Medline: 35914779]`. */
+const PMID = /\b(?:PMID|Medline):?\s{0,4}(\d{1,9})\b/i;
 const URL = /\bhttps?:\/\/[^\s<>"]+[^\s<>".,;)]/;
 
 /**
@@ -22,7 +24,7 @@ const URL = /\bhttps?:\/\/[^\s<>"]+[^\s<>".,;)]/;
  * indent (continuation lines indented) or, failing both, at vertical gaps.
  */
 export function references(lines: Line[], layout: Layout): Reference[] {
-  const texts = lines.filter((line) => line.text.trim() && !isCaptionStart(line));
+  const texts = inColumns(lines).filter((line) => line.text.trim() && !isCaptionStart(line));
   if (texts.length === 0) return [];
   let starts = numberedStarts(texts);
   if (starts.size < 3 && !isShortList(texts, starts)) {
@@ -36,83 +38,35 @@ export function references(lines: Line[], layout: Layout): Reference[] {
     else entries.at(-1)?.push(line);
   }
   return entries.flatMap((entry, index) => {
-    let text = joinLines(entry.map(lineMarkdown));
-    const plain = joinLines(entry.map((line) => line.text));
-    const numbered = NUMBERED_ENTRY.exec(text);
-    const label = numbered ? (numbered[1] ?? numbered[2] ?? numbered[3]) : undefined;
-    if (numbered) text = text.slice(numbered[0].length);
+    const { plain, text: whole } = entryText(entry, layout.printed);
+    let text = whole;
+    const numbered = entryNumber(text);
+    if (numbered) text = text.slice(numbered.length);
     if (!text) return [];
     const doi = doiInText(plain)?.toLowerCase();
     const arxiv = arxivInText(plain);
+    const pmid = PMID.exec(plain)?.[1];
     const url = doi ? undefined : URL.exec(plain)?.[0];
     return [
       {
-        label: label ?? String(index + 1),
+        label: numbered?.label ?? String(index + 1),
         text,
         ...(doi && { doi }),
         ...(arxiv && { arxiv }),
+        ...(pmid && { pmid }),
         ...(url && { url }),
       },
     ];
   });
 }
 
-/** A line's printed entry number, and which of {@link NUMBERED_ENTRY}'s marker forms it is set in. */
-function entryNumber(text: string): { form: number; number: number } | undefined {
-  const match = NUMBERED_ENTRY.exec(text);
-  const form = match ? [1, 2, 3].find((group) => match[group] !== undefined) : undefined;
-  return match && form ? { form, number: Number(match[form]) } : undefined;
-}
-
-function numberedStarts(lines: Line[]): Set<Line> {
-  const starts = new Set<Line>();
-  let expected = 1;
-  for (const line of lines) {
-    const number = entryNumber(line.text)?.number ?? Number.NaN;
-    // One number may go unread (a line that starts oddly); the next one picks the run back up.
-    if (
-      number === expected ||
-      number === expected + 1 ||
-      (starts.size === 0 && number >= 1 && number <= 3)
-    ) {
-      starts.add(line);
-      expected = number + 1;
-    }
-  }
-  return starts;
-}
-
-/**
- * Whether fewer than three numbered starts still split the whole list: it opens on entry
- * 1, the numbers run on without a gap, every start is set in the first one's marker form,
- * and those in the first one's column sit at its left edge. A stray number opening a
- * wrapped line (`2 (4), 100–110.`) or a line of prose fails one of these.
- */
-function isShortList(lines: Line[], starts: Set<Line>): boolean {
-  const [first] = lines;
-  if (!first || !starts.has(first)) return false;
-  const opening = entryNumber(first.text);
-  let expected = 1;
-  for (const line of starts) {
-    const entry = entryNumber(line.text);
-    const sameColumn = line.page === first.page && line.column === first.column;
-    if (
-      entry?.number !== expected ||
-      entry.form !== opening?.form ||
-      (sameColumn && Math.abs(line.x - first.x) > line.size * 0.4)
-    )
-      return false;
-    expected++;
-  }
-  return true;
-}
-
 /**
  * Entry starts marked by indentation: the lines at a column's left edge under a hanging
  * indent, or the indented lines where each entry's first line is indented instead.
  * Either way the starts are the group holding the list's first line, which always opens
- * an entry. Unless each group holds a fifth of the lines, indentation marks nothing: one
- * indented line in a flush list is no hanging indent.
+ * an entry. Unless the other lines are a fifth of the list or more, and the starts are too
+ * or nearly always follow a line ending an entry, indentation marks nothing: one indented
+ * line in a flush list is no hanging indent.
  */
 function indentStarts(lines: Line[]): Set<Line> {
   const atEdge = new Set<Line>();
@@ -124,8 +78,6 @@ function indentStarts(lines: Line[]): Set<Line> {
       else if (line.x <= edge + line.size * 3) indented.add(line);
     }
   }
-  const floor = lines.length * 0.2;
-  if (indented.size < floor || atEdge.size < floor) return new Set();
   // A start follows a line that ends an entry. The first line's group wins unless its other
   // lines follow one less often than the other group's: a first entry set flush under a
   // first-line indent.
@@ -143,6 +95,10 @@ function indentStarts(lines: Line[]): Set<Line> {
   const [first, other] =
     lines[0] && indented.has(lines[0]) ? [indented, atEdge] : [atEdge, indented];
   const [own, rival] = [followsEnd(first), followsEnd(other)];
+  const floor = lines.length * 0.2;
+  // Entries of many lines (every author of a large group named) leave few starts, but each
+  // still follows the end of the entry before it.
+  if (other.size < floor || (first.size < floor && (own ?? 0) < 0.8)) return new Set();
   return own !== undefined && rival !== undefined && rival > own ? other : first;
 }
 
@@ -155,14 +111,15 @@ function gapStarts(lines: Line[], layout: Layout): Set<Line> {
         ? [previous.y - line.y]
         : [];
     })
-    .filter((gap) => gap > 0)
-    .sort((a, b) => a - b);
-  const leading = Math.min(layout.lineGap, gaps[Math.floor(gaps.length / 2)] ?? layout.lineGap);
+    .filter((gap) => gap > 0);
+  const leading = Math.min(layout.lineGap, quantile(gaps, 0.5) ?? layout.lineGap);
   const starts = new Set<Line>();
   lines.forEach((line, i) => {
     const previous = lines[i - 1];
     if (!previous || previous.page !== line.page || previous.column !== line.column) {
-      if (!previous || /[.)]$/.test(previous.text.trim())) starts.add(line);
+      // No gap to go by at a column's top: an entry starts there when the last one ended,
+      // which an abbreviation (`Nat. Rev.`) does not show.
+      if (!previous || /(?<!\s\p{Lu}\p{L}{0,3})[.)]$/u.test(previous.text)) starts.add(line);
       return;
     }
     if (previous.y - line.y > Math.max(leading, line.size * 1.15) * 1.3) starts.add(line);

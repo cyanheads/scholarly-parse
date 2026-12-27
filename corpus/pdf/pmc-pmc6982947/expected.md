@@ -82,13 +82,9 @@ The working process of the EH-WSNs in this paper is divided into two stages: the
 
 This stage is the period needed for initial clustering before the EH-WSNs start working. The main task of this stage is to divide the whole area of EH-WSNs into multiple unequal clusters and to select an SN and a CH for each cluster.
 
-After all nodes are deployed, the sink sends a message *Partion*\_*Cluster*(*d*\_{max}, *d*\_{min}) to all nodes for clustering. After receiving *Partion*\_*Cluster*(*d*\_{max}, *d*\_{min}), each sensor node calculates its distance to the sink (i.e., *d*\_i for node *i*) according to the strength of the received signal. Then, node *i* sends a message *Cluster*(*i*, *d*\_i, *E*\_i, *R*\_i^c) for clustering, where *R*\_i^c is the competitive radius for node *i* and can be denoted as follows:
+After all nodes are deployed, the sink sends a message *Partion*\_*Cluster*(*d*\_{max}, *d*\_{min}) to all nodes for clustering. After receiving *Partion*\_*Cluster*(*d*\_{max}, *d*\_{min}), each sensor node calculates its distance to the sink (i.e., *d*\_i for node *i*) according to the strength of the received signal. Then, node *i* sends a message *Cluster*(*i*, *d*\_i, *E*\_i, *R*\_i^c) for clustering, where *R*\_i^c is the competitive radius for node *i* and can be denoted as follows: where *α* is a constant coefficient between 0 and 1 and *R*^C is the predefined maximum competition range of all nodes.
 
-*R*\_i^c = (1 − *α*.*d*\_{max}*d*^{max} − *d*^i .)*R*^C, (9)
-
-where *α* is a constant coefficient between 0 and 1 and. − *dR*^{minC} is the predefined maximum competition multiple unequal clusters as shown in Figure 2. Moreover, the clusters closer to the sink are smallerThen, the method proposed in Reference [5] is adopted to divide the whole monitored area into. . ☆ than those farther from the sink. Thus, the CHs closer to the sink can consume less energy for theintra-cluster data forwarding and can preserve some energy for the inter-cluster data forwarding..
-
-In addition to dividing the monitored area into multiple unequal clusters, the method proposed in Reference [5] is also used to select a sensor node in a cluster with the maximum residual energy as. . the CH for this cluster. Then, the CH allocates a time spot for all CMs in the same cluster. More details about unequal clustering and CH selection are given in Reference [5]. Note that each sensor can determine the deployed location of other nodes in the same cluster after the cluster establishment^{monitored area SN} .^{CH line for layer line among layers} stage by some localization algorithms, which is beyond the scope of this paper.
+Then, the method proposed in Reference [5] is adopted to divide the whole monitored area into multiple unequal clusters as shown in Figure 2. Moreover, the clusters closer to the sink are smaller than those farther from the sink. Thus, the CHs closer to the sink can consume less energy for the intra-cluster data forwarding and can preserve some energy for the inter-cluster data forwarding. In addition to dividing the monitored area into multiple unequal clusters, the method proposed in Reference [5] is also used to select a sensor node in a cluster with the maximum residual energy as the CH for this cluster. Then, the CH allocates a time spot for all CMs in the same cluster. More details about unequal clustering and CH selection are given in Reference [5]. Note that each sensor can determine the deployed location of other nodes in the same cluster after the cluster establishment stage by some localization algorithms, which is beyond the scope of this paper.
 
 **Figure 2.** The energy-harvesting wireless sensor network (EH-WSN) model used in this paper. CH: cluster head; SN: scheduling node.
 
@@ -100,23 +96,21 @@ This stage is used for collecting the monitored data after the cluster establish
 
 The flowchart for the working process of SN is shown in Figure 3. Let *i*, *j*, and *n* denote the ID of the SN, CH, and one CM node of this cluster, respectively. Let *j*^′ and ℵ denote the ID of the new selected CH after the CH selection and the number of CMs in this cluster, respectively. Note that the residual energy of each node is updated in two ways. It is decreased by Equation (5) or Equation (8) after sending a message on one hand and is increased after harvesting energy from the environment on the other hand. The main pseudo code of the SN node in EECHS is shown in Algorithm 1.
 
-Start of round Start of round
+Start of round
 
-data collection stage data collection stage
+data collection stage
 
-update the residual energy confirm the update of real of CH and CMs residual energy
+update the residual energy of CH and CMs
 
-select new CH confirm the new CH selection
+select new CH
 
-End of round End of round
+End of round
 
 **Figure 3.** The flowchart for the working process of an SN in a round. CM: cluster member.
 
 During the data transmission stage, the CM node *n* only needs to wake up in its own time spot to collect data and to send it to the CH node, while the CH node *j* needs to collect and transmit the data sent by the CMs in the same cluster as well as the data sent by other CHs. When only considering the energy consumption by receiving and sending messages, the residual energy of CMs decreases according to Equation (5) while that of the CH decreases according to Equation (8). Thus, the SN node updates the corresponding residual energy of CH and CM according to Equation (8) and Equation (5), respectively (lines 3–10). Note that the CH will broadcast a request message for CH selection if its residual energy is less than or equal to *β* × *E*\_{ini} (*β* is a constant coefficient between 0 and 1) during the data collection stage, as introduced in the following process. Under this situation, the corresponding SN will receive the request message and go to next process to confirm the correctness of the residual energy values in *EneTab*. However, in addition to consuming energy, each sensor node in EH-WSNs can harvest energy from the environment and the nodes may harvest different amounts of energy from the environment in a given round if some of them are located in sunny areas while others are in shady areas. Therefore, the SN node broadcasts a message *Energy*\_*Con*(*i*, *EneTab*) for residual energy confirmation. Then, the SN node changes to the listening state to await the answer message *Energy*\_*Answer*(*j*, *E*\_{real_j}) from the CH and *Energy*\_*Answer*(*n*, *E*\_{real_n}) from CMs. If the SN node receives *Energy*\_*Answer*(*n*, *E*\_{real_n}) (or *Energy*\_*Answer*(*j*, *E*\_{real_j})), it updates the corresponding information about residual energy in *EneTab* (lines 12–18). Then, the SN node selects the node *j*^′ with the maximal residual energy from the *EneTab* as the new CH and then broadcasts a message *CH*\_*Chang*(*j*, *j*^′) to change the CH from node *j* to *j*^′ for the next round. In this way, the task for selecting CHs is allocated to SNs rather than CHs. Thus, the workload of CHs is reduced and they can preserve more energy for data forwarding. Moreover, the new CHs are specified by SNs directly and thus less messaging and energy is required for CH selection, which further decreases the energy consumption of the EH-WSNs. Then, the SN node changes into the listening state to await the CH win message *CH*\_*Win*(*j*, *j*^′) from the new CH to confirm that the CH has been successfully replaced (lines 20–26).
 
-### Algorithm 1
-
-SNWorking 1 *t* ← 0; 2 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**data collection stage*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 3 while *t* \< *T* do 4 if *(kind*\_x == *CH)* then 5 update *E*\_x according to Eq. (8); 6 else 7 update *E*\_x according to Eq. (5); 8 if *(receiving CH_ChangeReq*(*j*, *i*)*)* then 9 goto line 12; 10 *t* ← *t* + 1; 11 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**residual energy confirmation*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 12 broadcast *Energy*\_*Con*(*i*, *EneTab*); 13 change into the listening state; 14 if *(receiving Energy_Answer*(*x*, *E*\_{real_x}) *from all nodes)* then 15 update the corresponding *E*\_x in the energy table *EneTab*; 16 goto Line 20; 17 else 18 goto Line 13; 19 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**new CH slection*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 20 select the node *j*^′ with the maximal residual energy from *EneTab* as new CH; 21 broadcast *CH*\_*Chang*(*j*, *j*^′); 22 change into the listening state; 23 if *(receiving CH_Win*(*j*, *j*^′)*)* then 24 goto Line 1; 25 else 26 goto Line 22;
+Algorithm 1: SNWorking 1 *t* ← 0; 2 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**data collection stage*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 3 while *t* \< *T* do 4 if *(kind*\_x == *CH)* then 5 update *E*\_x according to Eq. (8); 6 else 7 update *E*\_x according to Eq. (5); 8 if *(receiving CH_ChangeReq*(*j*, *i*)*)* then 9 goto line 12; 10 *t* ← *t* + 1; 11 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**residual energy confirmation*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 12 broadcast *Energy*\_*Con*(*i*, *EneTab*); 13 change into the listening state; 14 if *(receiving Energy_Answer*(*x*, *E*\_{real_x}) *from all nodes)* then 15 update the corresponding *E*\_x in the energy table *EneTab*; 16 goto Line 20; 17 else 18 goto Line 13; 19 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**new CH slection*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 20 select the node *j*^′ with the maximal residual energy from *EneTab* as new CH; 21 broadcast *CH*\_*Chang*(*j*, *j*^′); 22 change into the listening state; 23 if *(receiving CH_Win*(*j*, *j*^′)*)* then 24 goto Line 1; 25 else 26 goto Line 22;
 
 Note that the distance between the CH and CMs in the same cluster is not considered when selecting the CH, as all nodes are within one hop of any node in the same cluster.
 
@@ -124,15 +118,15 @@ We now analyze the complexity of Algorithm 1. There are ℵ nodes in a cluster, 
 
 The flowchart for the working process of sensor nodes (including the CH and CMs) is shown in Figure 4, and the main pseudo code is shown in Algorithm 2.
 
-Start of round Start of round
+Start of round
 
-data collection stage data collection stage
+data collection stage
 
-update the residual energy confirm the update of real of CH and CMs residual energy
+confirm the update of real residual energy
 
-select new CH confirm the new CH selection
+confirm the new CH selection
 
-End of round End of round
+End of round
 
 **Figure 4.** The flowchart for the working process of sensor nodes (including the CH and CMs) in one round.
 
@@ -142,9 +136,7 @@ Now, we analyze the time complexity of Algorithm 2. As the working process of se
 
 Note that only two messages (*CH*\_*Chang*(*j*, *j*^′) and *CH*\_*Win*(*j*, *j*^′)) need to be sent by each node during the process for new CH selection in one cluster. This greatly reduces the amount of transmitted packets in the process of CH selection and thus decreases the energy consumed for selecting the new CH. Furthermore, in each data transmission stage, each CM only needs to wake up in its own time slot and remains in a low-power listening state in other time slots to save energy. As for the SN node, it only needs to monitor the residual energy of other CMs and the CH in the same cluster and selects a CM as the CH for the next round. It does not need to sense the data periodically from the environment. Therefore compared with CMs and CH, it consumes less energy. Furthermore, the SN also can harvest energy from the environment by its photovoltaic panel. Therefore, it can hold enough energy for its sustained operation.
 
-### Algorithm 2
-
-SeneorNodeWorking 1 *t* ← 0; 2 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**data collection stage*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 3 while *t* \< *T* do 4 if *(kind*\_x == *CH)* then 5 receive data from CMs in this cluster and CHs in other clusters and packet the received data; 6 if *(E*\_n == *E*\_{cap}*)* then 7 transmit data to sink directly; 8 else 9 transmit data to sink by multi-hop; 10 if *(E*\_n ≤ *β* × *E*\_{ini}*)* then 11 broadcast the request message for CH change *CH*\_*CHangeReq*(*n*, *i*); 12 else 13 if *(E*\_n == *E*\_{cap}*)* then 14 transmit data to sink directly; 15 else 16 collect the sensor data and send it to the CH;
+Algorithm 2: SeneorNodeWorking 1 *t* ← 0; 2 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**data collection stage*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 3 while *t* \< *T* do 4 if *(kind*\_x == *CH)* then 5 receive data from CMs in this cluster and CHs in other clusters and packet the received data; 6 if *(E*\_n == *E*\_{cap}*)* then 7 transmit data to sink directly; 8 else 9 transmit data to sink by multi-hop; 10 if *(E*\_n ≤ *β* × *E*\_{ini}*)* then 11 broadcast the request message for CH change *CH*\_*CHangeReq*(*n*, *i*); 12 else 13 if *(E*\_n == *E*\_{cap}*)* then 14 transmit data to sink directly; 15 else 16 collect the sensor data and send it to the CH;
 
 17 *t* ← *t* + 1; 18 change into the listening state; 19 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**confirm the residual energy*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 20 if *(receive Energy_Con*(*i*, *EneTab*)*)* then 21 compare the real residual energy *E*\_{real_n} with *E*\_n from *EneTab*; 22 broadcast *Energy*\_*Answer*(*n*, *E*\_{real_n}); 23 else 24 goto Line 18; 25 \*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\**confirm the new CH selection*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\*\* 26 if *(receive CH_Chang*(*j*, *j*^′)*)* then 27 if *(n* == *j)* then 28 get the time spot of *j*^′; 29 *kind*\_n ← *CM*; 30 else 31 if *(n* == *j*^′*)* then 32 broadcast *CH*\_*Win*(*j*, *j*^′); 33 *kind*\_n ← *CH*; 34 else 35 goto Line 18;
 
@@ -260,4 +252,4 @@ The authors declare no conflicts of interest.
 - [25] Zhang, P.; Xiao, G.; Tan, H.P. Clustering algorithms for maximizing the lifetime of wireless sensor networks with energy-harvesting sensors. *Comput. Networks* 2013, 57, 2689–2704. [CrossRef]
 - [26] Peng, S.; Wang, T.; Low, C.P. Energy neutral clustering for energy harvesting wireless sensors networks. *Ad Hoc Networks* 2015, *28*, 1–16. [CrossRef]
 - [27] Yao, Y.; Wang, G.; Ren, Z. Clustering routing algorithm in self-energized wireless sensor networks. *J. Inf. Comput. Sci.* 2014, *11*, 2183–2190. [CrossRef]
-- [28] The National Solar Radiation Data Base. Available online: http://rredc.nrel.gov/solar/old_data/nsrdb/ 1991-2010/ (accessed on 28 December 2019). ©c 2019 by the authors. Licensee MDPI, Basel, Switzerland. This article is an open access article distributed under the terms and conditions of the Creative Commons Attribution (CC BY) license (http://creativecommons.org/licenses/by/4.0/).
+- [28] The National Solar Radiation Data Base. Available online: http://rredc.nrel.gov/solar/old_data/nsrdb/1991-2010/ (accessed on 28 December 2019). ©c 2019 by the authors. Licensee MDPI, Basel, Switzerland. This article is an open access article distributed under the terms and conditions of the Creative Commons Attribution (CC BY) license (http://creativecommons.org/licenses/by/4.0/).

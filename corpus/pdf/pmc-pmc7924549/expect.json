@@ -1,10 +1,12 @@
 {
-  "why": "PeerJ single-column review with bulleted lists set without vertical space: each bullet item starts its own paragraph rather than running on from the line before it.",
+  "why": "PeerJ single-column review with bulleted lists set without vertical space: each bullet item starts its own paragraph rather than running on from the line before it. Table 1 wraps in most of its eight columns, its lines 11 pt apart within a row and 13.6 pt between rows: each row, the three-line header included, is read whole.",
   "title": "Automated language essay scoring systems: a literature review",
   "quality": "partial",
   "references": 33,
   "warnings": ["structure-inferred"],
   "contains": [
+    "| AES/Parameter | Vendor | Release date | Primary focus | Technique(s) used | Training data | Feedback Application | Correlation with human raters’ scores |",
+    "| IntelliMetric^{TM} | Vantage Learning | 1998 | Style & Content | NLP | Yes (∼300) | Yes (MY Access!) | ∼0.83 |",
     "\n\n• The text is too brief (a student may write more).\n\n• The essay text does not look like other essays on the topic (the essay is off-topic).\n\n"
   ],
   "notContains": ["following: • The text is too brief"]

@@ -6,15 +6,15 @@ DOI: 10.7717/peerj-cs.208
 
 ### Background
 
-. Writing composition is a significant factor for measuring test-takers’ ability in any language exam. However, the assessment (scoring) of these writing compositions or essays is a very challenging process in terms of reliability and time. The need for objective and quick scores has raised the need for a computer system that can automatically grade essay questions targeting specific prompts. Automated Essay Scoring (AES) systems are used to overcome the challenges of scoring writing tasks by using Natural Language Processing (NLP) and machine learning techniques. The purpose of this paper is to review the literature for the AES systems used for grading the essay questions.
+Writing composition is a significant factor for measuring test-takers’ ability in any language exam. However, the assessment (scoring) of these writing compositions or essays is a very challenging process in terms of reliability and time. The need for objective and quick scores has raised the need for a computer system that can automatically grade essay questions targeting specific prompts. Automated Essay Scoring (AES) systems are used to overcome the challenges of scoring writing tasks by using Natural Language Processing (NLP) and machine learning techniques. The purpose of this paper is to review the literature for the AES systems used for grading the essay questions.
 
 ### Methodology
 
-. We have reviewed the existing literature using Google Scholar, EBSCO and ERIC to search for the terms ‘‘AES’’, ‘‘Automated Essay Scoring’’, ‘‘Automated Essay Grading’’, or ‘‘Automatic Essay’’ for essays written in English language. Two categories have been identified: handcrafted features and automatically featured AES systems. The systems of the former category are closely bonded to the quality of the designed features. On the other hand, the systems of the latter category are based on the automatic learning of the features and relations between an essay and its score without any handcrafted features. We reviewed the systems of the two categories in terms of system primary focus, technique(s) used in the system, the need for training data, instructional application (feedback system), and the correlation between e-scores and human scores. The paper includes three main sections. First, we present a structured literature review of the available Handcrafted Features AES systems. Second, we present a structured literature review of the available Automatic Featuring AES systems. Finally, we draw a set of discussions and conclusions.
+We have reviewed the existing literature using Google Scholar, EBSCO and ERIC to search for the terms ‘‘AES’’, ‘‘Automated Essay Scoring’’, ‘‘Automated Essay Grading’’, or ‘‘Automatic Essay’’ for essays written in English language. Two categories have been identified: handcrafted features and automatically featured AES systems. The systems of the former category are closely bonded to the quality of the designed features. On the other hand, the systems of the latter category are based on the automatic learning of the features and relations between an essay and its score without any handcrafted features. We reviewed the systems of the two categories in terms of system primary focus, technique(s) used in the system, the need for training data, instructional application (feedback system), and the correlation between e-scores and human scores. The paper includes three main sections. First, we present a structured literature review of the available Handcrafted Features AES systems. Second, we present a structured literature review of the available Automatic Featuring AES systems. Finally, we draw a set of discussions and conclusions.
 
 ### Results
 
-. AES models have been found to utilize a broad range of manually-tuned shallow and deep linguistic features. AES systems have many strengths in reducing labor-intensive marking activities, ensuring a consistent application of scoring criteria, and ensuring the objectivity of scoring. Although many techniques have been implemented to improve the AES systems, three primary challenges have been identified. The challenges are lacking of the sense of the rater as a person, the potential that the systems can be deceived into giving a lower or higher score to an essay than it deserves, and the limited ability to assess the creativity of the ideas and propositions and evaluate their practicality. Many techniques have only been used to address the first two challenges.
+AES models have been found to utilize a broad range of manually-tuned shallow and deep linguistic features. AES systems have many strengths in reducing labor-intensive marking activities, ensuring a consistent application of scoring criteria, and ensuring the objectivity of scoring. Although many techniques have been implemented to improve the AES systems, three primary challenges have been identified. The challenges are lacking of the sense of the rater as a person, the potential that the systems can be deceived into giving a lower or higher score to an essay than it deserves, and the limited ability to assess the creativity of the ideas and propositions and evaluate their practicality. Many techniques have only been used to address the first two challenges.
 
 ## INTRODUCTION
 
@@ -30,7 +30,7 @@ Automated Essay Scoring (AES) systems usually utilize Natural Language Processin
 
 The purpose of this paper is to review the AES systems literature pertaining to scoring extended-response items in language writing exams. Using Google Scholar, EBSCO and ERIC, we searched the terms ‘‘AES’’, ‘‘Automated Essay Scoring’’, ‘‘Automated Essay Grading’’, or ‘‘Automatic Essay’’ for essays written in English language. AES systems which score objective or restricted-response items are excluded from the current research.
 
-The most common models found for AES systems are based on Natural Language Processing (NLP), Bayesian text classification, Latent Semantic Analysis (LSA), or Neural Networks. We have categorized the reviewed AES systems into two main categories. The former is based on handcrafted discrete features bounded to specific domains. The latter is based on automatic feature extraction. For instance, Artificial Neural Network (ANN)- based approaches are capable of automatically inducing dense syntactic and semantic features from a text.
+The most common models found for AES systems are based on Natural Language Processing (NLP), Bayesian text classification, Latent Semantic Analysis (LSA), or Neural Networks. We have categorized the reviewed AES systems into two main categories. The former is based on handcrafted discrete features bounded to specific domains. The latter is based on automatic feature extraction. For instance, Artificial Neural Network (ANN)-based approaches are capable of automatically inducing dense syntactic and semantic features from a text.
 
 The literature of the two categories has been structurally reviewed and evaluated based on certain factors including: system primary focus, technique(s) used in the system, the need for training data, instructional application (feedback system), and the correlation between e-scores and human scores.
 
@@ -66,7 +66,7 @@ The E-rater scoring model consists of two stages: the model of the training stag
 
 #### Criterion^{SM}
 
-Criterion is a web-based scoring and feedback system based on ETS text analysis tools: E- rater^{©R} and Critique. As a text analysis tool, Critique integrates a collection of modules that detect faults in usage, grammar, and mechanics, and recognizes discourse and undesirable style elements in writing. It provides immediate holistic scores as well (*Crozier & Kennedy, 1994*; *Dikli, 2006*).
+Criterion is a web-based scoring and feedback system based on ETS text analysis tools: E-rater^{©R} and Critique. As a text analysis tool, Critique integrates a collection of modules that detect faults in usage, grammar, and mechanics, and recognizes discourse and undesirable style elements in writing. It provides immediate holistic scores as well (*Crozier & Kennedy, 1994*; *Dikli, 2006*).
 
 Criterion similarly gives personalized diagnostic feedback reports based on the types of assessment instructors give when they comment on students’ writings. This component of the Criterion is called an advisory component. It is added to the score, but it does not control it[18]. The types of feedback the advisory component may provide are like the following:
 
@@ -114,7 +114,7 @@ Finally, BETSY can be applied to a set of experimental texts to identify the cla
 
 #### Automatic text scoring using neural networks
 
-Alikaniotis, Yannakoudakis, and Rei introduced in 2016 a deep neural network model capable of learning features automatically to score essays. This model has introduced a novel method to identify the more discriminative regions of the text using: (1) a Score- Specific Word Embedding (SSWE) to represent words and (2) a two-layer Bidirectional Long-Short-Term Memory (LSTM) network to learn essay representations. (*Alikaniotis, Yannakoudakis & Rei, 2016*; *Taghipour & Ng, 2016*).
+Alikaniotis, Yannakoudakis, and Rei introduced in 2016 a deep neural network model capable of learning features automatically to score essays. This model has introduced a novel method to identify the more discriminative regions of the text using: (1) a Score-Specific Word Embedding (SSWE) to represent words and (2) a two-layer Bidirectional Long-Short-Term Memory (LSTM) network to learn essay representations. (*Alikaniotis, Yannakoudakis & Rei, 2016*; *Taghipour & Ng, 2016*).
 
 Alikaniotis and his colleagues have extended the *C&W Embeddings* model into the *Augmented C\&W* model to capture, not only the local linguistic environment of each word, but also how each word subsidizes to the overall score of an essay. In order to capture *SSWEs*. A further linear unit has been added in the output layer of the previous model which performs linear regression, predicting the essay score (*Alikaniotis, Yannakoudakis & Rei, 2016*). Figure 3 shows the architectures of two models, (A) Original C&W model and (B) Augmented C&W model. Figure 4 shows the example of (A) standard neural embeddings to (B) *SSWE* word embeddings.
 
@@ -138,7 +138,7 @@ The results showed multiple observations according to (*Taghipour & Ng, 2016*), 
 
 Dong and Zhang provided in 2016 an empirical study to examine a neural network method to learn syntactic and semantic characteristics automatically for AES, without the need for external pre-processing. They built a hierarchical Convolutional Neural Network (CNN) structure with two levels in order to model sentences separately (*Dasgupta et al., 2018*; *Dong & Zhang, 2016*).
 
-Dong and his colleague built a model with two parts, summarized as follows: a) Word Representations: A word embedding is used but does not rely on POS-tagging or other pre-processing. b) CNN Model: They took essay scoring as a regression task and employed a twolayer CNN model, in which one Convolutional layer is used to extract sentences representations, and the other is stacked on sentence vectors to learn essays representations.
+Dong and his colleague built a model with two parts, summarized as follows: a) Word Representations: A word embedding is used but does not rely on POS-tagging or other pre-processing. b) CNN Model: They took essay scoring as a regression task and employed a two-layer CNN model, in which one Convolutional layer is used to extract sentences representations, and the other is stacked on sentence vectors to learn essays representations.
 
 The dataset that they employed in experiments is the Kaggle’s ASAP contest dataset. The settings of data preparation followed the one that Phandi, Chai, and Ng used (*Phandi, Chai & Ng, 2015*). For domain adaptation (cross-domain) experiments, they followed Phandi, Chai, and Ng (*Phandi, Chai & Ng, 2015*), by picking four pairs of essay prompts, namely, 1 → 2, 3 →4, 5 →6 and 7 →8, where 1 →2 denotes prompt one as source domain and prompt 2 as target domain. They used quadratic weighted Kappa (QWK) as the evaluation metric.
 
@@ -190,37 +190,18 @@ In general, there are three primary challenges to AES systems. First, they are n
 
 **Table 1.** The comparison of AES systems.
 
-| AES/Parameter | Vendor | Release | Primary focus | Technique(s) | Training | Feedback | Correlation |
+| AES/Parameter | Vendor | Release date | Primary focus | Technique(s) used | Training data | Feedback Application | Correlation with human raters’ scores |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-|  |  | date |  | used | data | Applica- | with human |
-|  |  |  |  |  |  | tion | raters’ scores |
-| PEG^{TM} | Ellis Page | 1966 | Style | Statistical | Yes | No | 0.87 |
-|  |  |  |  |  | (100 – |  |  |
-|  |  |  |  |  | 400) |  |  |
-| IEA^{TM} | Landauer, Foltz, \& | 1997 | Content | LSA (KAT en- | Yes | Yes | 0.90 |
-|  | Laham |  |  | gine by PEAR- | (∼100) |  |  |
-|  |  |  |  | SON) |  |  |  |
-| E-rater^{©R} | ETS development | 1998 | Style & Content | NLP | Yes | Yes (Crite- | ∼0.91 |
-|  | team |  |  |  | (∼400) | rion) |  |
-| IntelliMetric^{TM} | Vantage Learning | 1998 | Style & Content | NLP | Yes | Yes (MY | ∼0.83 |
-|  |  |  |  |  | (∼300) | Access!) |  |
-| BETSY^{TM} | Rudner | 1998 | Style & Content | Bayesian text | Yes | No | ∼0.80 |
-|  |  |  |  | classification | (1000) |  |  |
-| *Alikaniotis, Yan-* | Alikaniotis, Yan- | 2016 | Style & Content | SSWE + Two- | Yes | No | ∼0.91 (Spear- |
-| *nakoudakis & Rei* | nakoudakis, and |  |  | layer Bi-LSTM | (∼8000) |  | man) ∼0.96 |
-| *(2016)* | Rei |  |  |  |  |  | (Pearson) |
-| *Taghipour & Ng* | Taghipour and Ng | 2016 | Style & Content | Adopted LSTM | Yes | NO | QWK for LSTM |
-| *(2016)* |  |  |  |  | (∼7786) |  | ∼0.761 |
-| *Dong & Zhang (2016)* | Dong and Zhang | 2016 | Syntactic and seman- | Word embed- | Yes | NO | average kappa |
-|  |  |  | tic features | ding and a two- | (∼1500 |  | ∼0.734 versus |
-|  |  |  |  | layer Convo- | to |  | 0.754 for hu- |
-|  |  |  |  | lution Neural | ∼1800) |  | man |
-|  |  |  |  | Network |  |  |  |
-| *Dasgupta et al. (2018)* | Dasgupta, T., | 2018 | Style, Content, lin- | Deep Convolu- | Yes ( | NO | Pearson’s and |
-|  | Naskar, A., Dey, L., |  | guistic and psycho- | tion Recurrent | ∼8000 |  | Spearman’s |
-|  | & Saha, R. |  | logical | Neural Network | to |  | correlation |
-|  |  |  |  |  | 10000) |  | of 0.94 and 0.97 |
-|  |  |  |  |  |  |  | respectively |
+| PEG^{TM} | Ellis Page | 1966 | Style | Statistical | Yes (100 – 400) | No | 0.87 |
+| IEA^{TM} | Landauer, Foltz, \& Laham | 1997 | Content | LSA (KAT engine by PEARSON) | Yes (∼100) | Yes | 0.90 |
+| E-rater^{©R} | ETS development team | 1998 | Style & Content | NLP | Yes (∼400) | Yes (Criterion) | ∼0.91 |
+| IntelliMetric^{TM} | Vantage Learning | 1998 | Style & Content | NLP | Yes (∼300) | Yes (MY Access!) | ∼0.83 |
+| BETSY^{TM} | Rudner | 1998 | Style & Content | Bayesian text classification | Yes (1000) | No | ∼0.80 |
+| *Alikaniotis, Yannakoudakis & Rei (2016)* | Alikaniotis, Yannakoudakis, and Rei | 2016 | Style & Content | SSWE + Two-layer Bi-LSTM | Yes (∼8000) | No | ∼0.91 (Spearman) ∼0.96 (Pearson) |
+| *Taghipour & Ng (2016)* | Taghipour and Ng | 2016 | Style & Content | Adopted LSTM | Yes (∼7786) | NO | QWK for LSTM ∼0.761 |
+| *Dong & Zhang (2016)* | Dong and Zhang | 2016 | Syntactic and semantic features | Word embedding and a two-layer Convolution Neural Network | Yes (∼1500 to ∼1800) | NO | average kappa ∼0.734 versus 0.754 for human |
+| *Dasgupta et al. (2018)* | Dasgupta, T., Naskar, A., Dey, L., & Saha, R. | 2018 | Style, Content, linguistic and psychological | Deep Convolution Recurrent Neural Network | Yes ( ∼8000 to | NO | Pearson’s and Spearman’s correlation |
+|  |  |  |  |  | 10000) |  | of 0.94 and 0.97 respectively |
 
 (*Page, 2003*). They eliminate the human element in writing assessment and lack the sense of the rater as a person (*Hamp-Lyons, 2001*). This shortcoming was somehow overcome by obtaining high correlations between the computer and human-raters (*Page, 2003*) although this is still a challenge.
 
@@ -258,19 +239,19 @@ As this is a literature, review, there was no raw data.
 - [2] Attali Y, Burstein J. 2014. Automated essay scoring with E-Rater^{©R} V.2.0. *ETS Research Report Series* 2004(2):i–21 DOI 10.1002/j.2333-8504.2004.tb01972.x.
 - [3] Burstein J. 2003. The e-rater scoring engine: automated essay scoring with natural language processing. In: Shermis MD, Burstein J, eds. *Automated essay scoring: a cross-disciplinary approach*. Mahwah: Lawrence Erlbaum Associates, 113–121.
 - [4] Crozier WW, Kennedy GJA. 1994. Marine exploitation of Atlantic salmon (Salmo salar L.) from the River Bush, Northern Ireland. *Fisheries Research* 19(1–2):141–155 DOI 10.1016/0165-7836(94)90020-5.
-- [5] Dasgupta T, Naskar A, Saha R, Dey L. 2018. Augmenting textual qualitative features in deep convolution recurrent neural network for automatic essay scoring. In: *Proceed- ings of the 5th Workshop on Natural Language Processing Techniques for Educational Applications. Melbourne, Australia, July 19, 2018*. Stroudsburg: Association for Computational Linguistics, 93–102. *Available at http:// aclweb.org/ anthology/ W18- 3713*.
+- [5] Dasgupta T, Naskar A, Saha R, Dey L. 2018. Augmenting textual qualitative features in deep convolution recurrent neural network for automatic essay scoring. In: *Proceedings of the 5th Workshop on Natural Language Processing Techniques for Educational Applications. Melbourne, Australia, July 19, 2018*. Stroudsburg: Association for Computational Linguistics, 93–102. *Available at http:// aclweb.org/ anthology/ W18-3713*.
 - [6] Dikli S. 2006. An overview of automated scoring of essays. *The Journal Of Technology, Learning, and Assessment* 5(1):1–36.
 - [7] Dong F, Zhang Y. 2016. Automatic features for essay scoring—an empirical study. In: *Proceedings of the 2016 conference on empirical methods in natural language processing*. Stroudsburg: Association for Computational Linguistics, 1072–1077 DOI 10.18653/v1/d16-1115.
-- [8] Elliot S. 2003. IntelliMetric: from here to validity. In: *Automated essay scoring: a cross- disciplinary perspective*. 71–86.
+- [8] Elliot S. 2003. IntelliMetric: from here to validity. In: *Automated essay scoring: a cross-disciplinary perspective*. 71–86.
 - [9] Farag Y, Yannakoudakis H, Briscoe T. 2018. Neural automated essay scoring and coherence modeling for adversarially crafted input. In: *Proceedings of the 2018 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long Papers)*. Association for Computational Linguistics Louisiana, USA, 263–271 DOI 10.18653/v1/N18-1024.
 - [10] Foltz PW, Gilliam S, Kendall S. 2003. Supporting content-based feedback in on-line writing evaluation with LSA. *Interactive Learning Environments* 8(2):111–127 DOI 10.1076/1049-4820(200008)8:2;1-b;ft111.
 - [11] Hamp-Lyons L. 2001. Fourth generation writing assessement. In: Silva T, Matsuda PK, eds. *On second language writing*. Vol. 117. Mahwah: Lawrence Erlbaum, 117–128.
-- [12] Home—Measurement Incorporated. 2019. *Available at http:// www.measurementinc. com/* (accessed on 5 February 2019).
-- [13] Isaacs T, Zara C, Herbert G, Coombs SJ, Smith C. 2013. *Key concepts in educa- tional assessment [electronic resource]*. Thousand Oaks: Sage Publications Ltd DOI 10.4135/9781473915077.
+- [12] Home—Measurement Incorporated. 2019. *Available at http:// www.measurementinc.com/* (accessed on 5 February 2019).
+- [13] Isaacs T, Zara C, Herbert G, Coombs SJ, Smith C. 2013. *Key concepts in educational assessment [electronic resource]*. Thousand Oaks: Sage Publications Ltd DOI 10.4135/9781473915077.
 - [14] Kukich K. 2000. Beyond automated essay scoring, the debate on automated essay grading. *IEEE Intelligent Systems* 15(5):22–27.
 - [15] Landauer TK. 2003. Automatic essay assessment. *Assessment in Education: Principles, Policy & Practice* 10(3):295–308 DOI 10.1080/0969594032000148154.
 - [16] Learning V. 2000. *A true score study of IntelliMetric accuracy for holistic and dimensional scoring of college entry-level writing program (RB-407)*. Newtown: Vantage Learning.
-- [17] Learning V. 2003. *A true score study of 11th grade student writing responses using Intelli- Metric Version 9.0 (RB-786)*. Newtown: Vantage Learning, 1.
+- [17] Learning V. 2003. *A true score study of 11th grade student writing responses using IntelliMetric Version 9.0 (RB-786)*. Newtown: Vantage Learning, 1.
 - [18] Nitko AJ, Brookhart SM. 2007. *Educational assessment of students*. 5th edition. New Jersey: Pearson Merrill Prentice Hall.
 - [19] Page EB. 1994. Computer grading of student prose, using modern concepts and software. *Journal of Experimental Education* 62(2):127–142 DOI 10.1080/00220973.1994.9943835.
 - [20] Page EB. 2003. Project essay grade: PEG. In: *Automated essay scoring: a cross-disciplinary perspective*. Mahwah: Lawrence Erlbaum Associates Publishers, 43–54.
@@ -282,8 +263,8 @@ As this is a literature, review, there was no raw data.
 - [26] Rudner LM, Garcia V, Welch C. 2006. An evaluation of the IntelliMetricSM essay scoring system. *The Journal of Technology, Learning and Assessment* 4(4):3–20.
 - [27] Rudner LM, Liang T. 2002. Automated essay scoring using bayes’ Theorem. *The Journal of Technology, Learning, and Assessment* 1(2):1–21.
 - [28] Shermis MD, Barrera FD. 2002. Exit assessments evaluating writing ability through automated essay scoring. In: *Annual Meeting of the American Educational Research Association, New Orleans, LA, 1–30*. *Available at https:// eric.ed.gov/ ?id=ED464950*.
-- [29] Stecher BM, Rahn M, Ruby A, Alt M, Robyn A, Ward B. 1997. *Using alternative assess- ments in vocational education*. *RAND-Publications-MR-all series*. Berkeley: RAND and University of California.
-- [30] Taghipour K, Ng HT. 2016. A neural approach to automated essay scoring. In: *Proceedings of the 2016 conference on empirical methods in natural language pro- cessing*. Stroudsburg: Association for Computational Linguistics, 1882–1891 DOI 10.18653/v1/d16-1193.
+- [29] Stecher BM, Rahn M, Ruby A, Alt M, Robyn A, Ward B. 1997. *Using alternative assessments in vocational education*. *RAND-Publications-MR-all series*. Berkeley: RAND and University of California.
+- [30] Taghipour K, Ng HT. 2016. A neural approach to automated essay scoring. In: *Proceedings of the 2016 conference on empirical methods in natural language processing*. Stroudsburg: Association for Computational Linguistics, 1882–1891 DOI 10.18653/v1/d16-1193.
 - [31] Taylor AR. 2005. *A future in the process of arrival: using computer technologies for the assessment of student learning*. Kelowna: Society for Advancement of Excellence in Education.
 - [32] Valenti S, Neri F, Cucchiarelli A. 2017. An overview of current research on automated essay grading. *Journal of Information Technology Education: Research* 2:319–330 DOI 10.28945/331.
 - [33] Williamson DM, Xi X, Breyer FJ. 2012. A framework for evaluation and use of automated scoring. *Educational Measurement: Issues and Practice* 31(1):2–13 DOI 10.1111/j.1745-3992.2011.00223.x.

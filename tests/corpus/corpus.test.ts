@@ -252,6 +252,12 @@ describe('checkInvariants on a broken document', () => {
     expect(problems(files(4), { source })).toEqual([
       '3 supplementary files in the source, 4 supplements parsed',
     ]);
+    // A footnote is text, so a file one holds is named in it.
+    const noted = (text: string) => ({ ...files(2), footnotes: [{ text }] });
+    expect(problems(noted('Data. (file: report.pdf)'), { source })).toEqual([]);
+    expect(problems(noted('Data.'), { source })).toEqual([
+      '3 supplementary files in the source, 2 supplements parsed',
+    ]);
   });
 
   it('reports JATS text fused across a separating element or a run of touching <xref>s', () => {
@@ -305,6 +311,15 @@ describe('checkInvariants on a broken document', () => {
     expect(problems(latexml(3, [figure]), { source })).toEqual([
       '2 ltx_bibitem in the source, 3 references parsed',
       '2 top-level <figure> in the source, 1 figures and tables parsed',
+    ]);
+    // algorithm2e's algorithm (2507.04023v3) has no `ltx_float_algorithm`, only its listing;
+    // a float of the same class that holds a picture is still a figure.
+    const float = (content: string) =>
+      `<article><figure class="ltx_float ltx_algorithm ltx_framed">${content}</figure></article>`;
+    const algorithm = float('<div class="ltx_listing"><div class="ltx_listingline">x</div></div>');
+    expect(problems(latexml(0, []), { source: algorithm })).toEqual([]);
+    expect(problems(latexml(0, []), { source: float('<img>') })).toEqual([
+      '1 top-level <figure> in the source, 0 figures and tables parsed',
     ]);
   });
 });

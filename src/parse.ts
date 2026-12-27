@@ -11,7 +11,8 @@ import { failed, type ParseOptions, type ParseResult } from './model/result.js';
 /** Options for {@link parse}. Each applies to the formats that read it. */
 export interface AutoParseOptions extends ParseOptions {
   /**
-   * Where the document was retrieved, so relative links and images resolve (HTML, LaTeXML).
+   * Where the document was retrieved, so relative links and images resolve (HTML, LaTeXML)
+   * and a figure is addressed inside the file (PDF).
    * An arXiv HTML URL goes without a trailing slash; see `LatexmlOptions.baseUrl`.
    */
   baseUrl?: string;
@@ -58,7 +59,7 @@ export async function parse(
           'PDF must be passed as bytes: text decoding loses its binary content',
         );
       return (await import('./formats/pdf/index.js')).parsePdf(input, {
-        ...budget,
+        ...located,
         ...pdfLimits,
       });
     case undefined:

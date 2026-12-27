@@ -1,0 +1,22 @@
+{
+  "id": "pmc-pmc6765017",
+  "format": "pdf",
+  "title": "Ecological changes over 90 years at Low Isles on the Great Barrier Reef",
+  "identifiers": {
+    "doi": "10.1038/s41467-019-12431-y",
+    "pmcid": "PMC6765017"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6765017.1/PMC6765017.1.pdf",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Fine M, Hoegh-Guldberg O, Meroz-Fine E, Dove S. Ecological changes over 90 years at Low Isles on the Great Barrier Reef. Nature Communications. 2019;10(1):4409. doi:10.1038/s41467-019-12431-y",
+  "features": [
+    "two-column",
+    "research-article",
+    "untitled-sections",
+    "figures"
+  ]
+}

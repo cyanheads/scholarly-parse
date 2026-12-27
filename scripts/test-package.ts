@@ -5,7 +5,7 @@
  * install guard as the repo (`bunfig.toml`'s `minimumReleaseAge` and scanner), then runs
  * `scripts/test-package/` there on Node, Bun, and workerd (`workerd test`): one fixture per
  * format, parsed through its subpath and through `parse()`, must reproduce its
- * `expected.md`. Packs `dist/` as it stands, so build first: `bun run test:package` does,
+ * `expected.md`, and a PDF's figure must load from the file. Packs `dist/` as it stands, so build first: `bun run test:package` does,
  * and `devcheck` runs this after its clean build. Writes only inside the temp directory,
  * which it removes on every exit.
  * @module scripts/test-package
@@ -31,6 +31,9 @@ const SMOKE_FIXTURES = new Set([
   'html/plos-pone.0310152',
   'pdf/arxiv-1906.00591v1',
 ]);
+
+/** The smallest PDF fixture with a figure whose picture can be loaded from it. */
+const FIGURE_FIXTURE = 'pdf/pmc-pmc7924549';
 
 const installGuardSchema = z.object({
   install: z.object({
@@ -92,7 +95,7 @@ writeFileSync(
 const peers = ['linkedom', 'unpdf'].map((name) => `${name}@${installedVersion(name)}`);
 if (!(await run([BUN, 'add', tarball, ...peers], app))) fail('installing the tarball failed');
 
-const fixtures = listFixtures()
+const documents = listFixtures()
   .filter((fixture) => SMOKE_FIXTURES.has(`${fixture.format}/${fixture.name}`))
   .map((fixture) => ({
     baseUrl: fixtureMetaSchema.parse(fixture.meta).url,
@@ -101,9 +104,13 @@ const fixtures = listFixtures()
     name: `${fixture.format}/${fixture.name}`,
     source: readFileSync(fixture.sourcePath).toString('base64'),
   }));
-const missing = [...SMOKE_FIXTURES].filter((name) => !fixtures.some((f) => f.name === name));
+const missing = [...SMOKE_FIXTURES].filter((name) => !documents.some((f) => f.name === name));
 if (missing.length > 0) fail(`no such fixture: ${missing.join(', ')}`);
-writeFileSync(join(app, 'fixtures.json'), JSON.stringify(fixtures));
+const figurePdf = readFileSync(join(ROOT, 'corpus', FIGURE_FIXTURE, 'source.pdf'));
+writeFileSync(
+  join(app, 'fixtures.json'),
+  JSON.stringify({ documents, figurePdf: figurePdf.toString('base64') }),
+);
 for (const file of ['smoke.mjs', 'cli.mjs', 'worker.mjs', 'workerd.capnp']) {
   copyFileSync(join(SMOKE_DIR, file), join(app, file));
 }

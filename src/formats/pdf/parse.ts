@@ -24,8 +24,10 @@ import {
 import { createGridBudget } from '../../model/table-grid.js';
 import { escapeInline } from '../../render/escape.js';
 import type { PdfContext } from './context.js';
+import { figureAddresses } from './figure-images.js';
 import { layout } from './layout.js';
-import { type LoadedPdf, loadPdf, type ReadBudgets, type ReadStop } from './load.js';
+import { type LoadedPdf, loadPdf, type ReadStop } from './load.js';
+import type { ReadBudgets } from './read-budgets.js';
 import { structure } from './structure.js';
 
 /**
@@ -33,6 +35,11 @@ import { structure } from './structure.js';
  * reading stops at the first one reached, keeps what was read, and warns `truncated-input`.
  */
 export interface PdfOptions extends ParseOptions {
+  /**
+   * Where the document was retrieved. A figure whose pictures are embedded in the file is
+   * addressed inside it, `<baseUrl>#page=5&image=1`, which opens the PDF at that page.
+   */
+  baseUrl?: string;
   /** Read no further page once the pages read hold more than this many operators. Defaults to 10,000,000. */
   maxOperators?: number;
   /** Read at most this many pages. Defaults to 300. */
@@ -100,8 +107,10 @@ async function readPdf(input: Uint8Array, options: PdfOptions): Promise<ParseRes
       : failed('empty', `${stopped}, before ${MIN_TEXT_CHARS} characters of text were read`);
   }
 
+  const text = layout(loaded.pages);
   const ctx: PdfContext = {
     diag: createDiagnostics(),
+    figureImages: figureAddresses(text, loaded.pages, options.baseUrl),
     gridBudget: createGridBudget(),
     sectionIds: new Set(),
   };
@@ -111,7 +120,7 @@ async function readPdf(input: Uint8Array, options: PdfOptions): Promise<ParseRes
     ctx.diag.warn('truncated-input', `Read ${loaded.pages.length} of ${pageCount} pages`);
   }
   warnUnmappedGlyphs(loaded, ctx);
-  const parts = structure(layout(loaded.pages), ctx);
+  const parts = structure(text, ctx);
   const metadata = extractMetadata(loaded, parts.title, parts.keywords);
   const abstracts: Abstract[] =
     parts.abstract.length > 0 ? [{ kind: 'main', sections: parts.abstract }] : [];

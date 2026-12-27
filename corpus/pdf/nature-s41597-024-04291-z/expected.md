@@ -85,7 +85,7 @@ All full-length raw sequencing data in FASTQ format can be accessed from the Seq
 
 The total number of bases generated from the sequencing each sample was from 24 Gb to 28 Gb, with GC content averaging 42%. Around 95.33% of the bases had a minimum Phred scaled quality score of 30 which indicates a base calling accuracy of 99.9%. The average estimated genome coverage across all sample was \~23X (after marking duplicate reads) with the range varying from 20X to 25X. FastQC reports (shown in Fig. 2) indicate that sequencing quality of all samples was of high-quality. The average mapping rate of the sequence reads against the reference genome was 99.60%, which further confirmed the high quality of the sequencing data.
 
-*Quality control of SNP data.* During the variant calling step using GATK best practice guidelines, more than 30 M total variants were identified including more than 26 M SNPs and 4.5 M insertions/deletions (INDELs). VQSR filtering was then applied to ensure identification of high-quality variants and to minimize the number of false positives. More than 1 M validated SNPs^{26} and about 22 M SNPs from Ensembl^{43} were used as known variants (training data set) during the VQSR step. The VQSR filtering retained 100% of the SNPs (26.07 M). Next, only the biallelic SNPs (22.75 M) were taken into consideration for downstream analysis which included a further filtering step. SNPs with a missing genotype rate of more than 10% were discarded, which retained around 22 M high-quality SNPs. In this step, minimum genotype quality (GQ) score was considered 20 (–minGQ 20.0), depth of sequence coverage was 3 (–minDP 3), Hardy-Weinberg Equilibrium (HWE) value was 0.00001 (– hwe 0.00001) along with the maximum missing rate of genotypes of 10% (–max-missing 0.9) using VCFtools. Annotation of the identified SNPs was done using Ensembl’s Variant Effect Predictor-VEP^{48} (release-110) which revealed that around 75% of the total high-quality variants are already reported in the public databases, but the rest were novel variants. We found that the majority of the identified variants (around 68%) were intronic while around 2% were exonic variants (shown in Table 2a). Again, we found a greater number of variants in unimproved chicken populations compared to improved chickens of the same varieties (Table 2b). Details of SNPs in different annotation categories in both improved and unimproved native chicken populations are given in Supplementary Table 2.
+*Quality control of SNP data.* During the variant calling step using GATK best practice guidelines, more than 30 M total variants were identified including more than 26 M SNPs and 4.5 M insertions/deletions (INDELs). VQSR filtering was then applied to ensure identification of high-quality variants and to minimize the number of false positives. More than 1 M validated SNPs^{26} and about 22 M SNPs from Ensembl^{43} were used as known variants (training data set) during the VQSR step. The VQSR filtering retained 100% of the SNPs (26.07 M). Next, only the biallelic SNPs (22.75 M) were taken into consideration for downstream analysis which included a further filtering step. SNPs with a missing genotype rate of more than 10% were discarded, which retained around 22 M high-quality SNPs. In this step, minimum genotype quality (GQ) score was considered 20 (–minGQ 20.0), depth of sequence coverage was 3 (–minDP 3), Hardy-Weinberg Equilibrium (HWE) value was 0.00001 (–hwe 0.00001) along with the maximum missing rate of genotypes of 10% (–max-missing 0.9) using VCFtools. Annotation of the identified SNPs was done using Ensembl’s Variant Effect Predictor-VEP^{48} (release-110) which revealed that around 75% of the total high-quality variants are already reported in the public databases, but the rest were novel variants. We found that the majority of the identified variants (around 68%) were intronic while around 2% were exonic variants (shown in Table 2a). Again, we found a greater number of variants in unimproved chicken populations compared to improved chickens of the same varieties (Table 2b). Details of SNPs in different annotation categories in both improved and unimproved native chicken populations are given in Supplementary Table 2.
 
 **Table 2.** (a) SNPs in different annotation categories for overall Bangladeshi native chicken populations. (b) Sumary statistics of SNPs in Bangladeshi improved and unimproved native chicken populations. CD = Common Deshi, HL = Hilly, NN = Naked Neck, Imp = BLRI Improved native chickens and Unimp=Unimproved native chickens from different localities of Bangladesh.
 
@@ -123,11 +123,15 @@ The authors declare no competing interests.
 
 ## Additional information
 
-Supplementary information The online version contains supplementary material available at https://doi. org/10.1038/s41597-024-04291-z.
+### Supplementary information
+
+The online version contains supplementary material available at https://doi. org/10.1038/s41597-024-04291-z.
 
 Correspondence and requests for materials should be addressed to M.A.G.R. Reprints and permissions information is available at www.nature.com/reprints.
 
-Publisher’s note Springer Nature remains neutral with regard to jurisdictional claims in published maps and institutional affiliations.
+### Publisher’s note
+
+Springer Nature remains neutral with regard to jurisdictional claims in published maps and institutional affiliations.
 
 Open Access This article is licensed under a Creative Commons Attribution 4.0 International License, which permits use, sharing, adaptation, distribution and reproduction in any medium or format, as long as you give appropriate credit to the original author(s) and the source, provide a link to the Creative Commons licence, and indicate if changes were made. The images or other third party material in this article are included in the article’s Creative Commons licence, unless indicated otherwise in a credit line to the material. If material is not included in the article’s Creative Commons licence and your intended use is not permitted by statutory regulation or exceeds the permitted use, you will need to obtain permission directly from the copyright holder. To view a copy of this licence, visit http://creativecommons.org/licenses/by/4.0/.
 
@@ -167,16 +171,16 @@ Open Access This article is licensed under a Creative Commons Attribution 4.0 In
 - [30] Van Leeuwen, E. M. *et al*. Population-specific genotype imputations using minimac or IMPUTE2. *Nature Protocols 2015 10:9* 10, 1285–1296 (2015).
 - [31] Smith, J. *et al*. Fourth Report on Chicken Genes and Chromosomes 2022. *Cytogenet Genome Res* 162, 405–527 (2022).
 - [32] Kelly, L. M. & Alworth, L. C. Techniques for collecting blood from the domestic chicken. *Lab Animal 2013 42:10* 42, 359–361 (2013).
-- [33] Chen, Y. *et al*. SOAPnuke: a MapReduce acceleration-supported software for integrated quality control and preprocessing of highthroughput sequencing data. 7, 1–6 (2018).
-- [34] Simon, A. FastQC A Quality Control tool for High Throughput Sequence Data. *Babraham Bioinformatics* https://www. bioinformatics.babraham.ac.uk/projects/fastqc/.
+- [33] Chen, Y. *et al*. SOAPnuke: a MapReduce acceleration-supported software for integrated quality control and preprocessing of high-throughput sequencing data. 7, 1–6 (2018).
+- [34] Simon, A. FastQC A Quality Control tool for High Throughput Sequence Data. *Babraham Bioinformatics* https://www.bioinformatics.babraham.ac.uk/projects/fastqc/.
 - [35] Ewels, P., Ns Magnusson, M., Lundin, S. & Aller, M. K. Data and text mining MultiQC: summarize analysis results for multiple tools and samples in a single report. *Bioinformatics* 32, 3047–3048 (2016).
 - [36] Li, H. & Durbin, R. Fast and accurate short read alignment with Burrows–Wheeler transform. *Bioinformatics* 25, 1754–1760 (2009).
-- [37] Li, H. Aligning sequence reads, clone sequences and assembly contigs with BWA-MEM. Preprint https://doi.org/10.6084/ M9.FIGSHARE.963153.V1 (2013).
+- [37] Li, H. Aligning sequence reads, clone sequences and assembly contigs with BWA-MEM. Preprint https://doi.org/10.6084/M9.FIGSHARE.963153.V1 (2013).
 - [38] Li, H. *et al*. The Sequence Alignment/Map format and SAMtools. *Bioinformatics* 25, 2078–2079 (2009).
 - [39] Broad Institute. Picard Tools - By Broad Institute. https://broadinstitute.github.io/picard/.
 - [40] Van der Auwera, G. A. & O’Connor, B. D. *Genomics in the Cloud: Using Docker, GATK, and WDL in Terra*. (O’Reilly Media, Sebastopol, CA, 2020).
-- [41] Broad Institute. Best Practices for Variant Calling with the GATK. *Broad Institute* https://www.broadinstitute.org/partnerships/ education/broade/best-practices-variant-calling-gatk-1.
-- [42] Caetano-Anolles, D. Variant Quality Score Recalibration (VQSR) – GATK. https://gatk.broadinstitute.org/hc/en-us/ articles/360035531612-Variant-Quality-Score-Recalibration-VQSR (2023).
+- [41] Broad Institute. Best Practices for Variant Calling with the GATK. *Broad Institute* https://www.broadinstitute.org/partnerships/education/broade/best-practices-variant-calling-gatk-1.
+- [42] Caetano-Anolles, D. Variant Quality Score Recalibration (VQSR) – GATK. https://gatk.broadinstitute.org/hc/en-us/articles/360035531612-Variant-Quality-Score-Recalibration-VQSR (2023).
 - [43] Harrison, P. W. *et al*. Ensembl. *Nucleic Acids Res* 52, 891–899 (2024).
 - [44] Danecek, P. *et al*. The variant call format and VCFtools. *Bioinformatics* 27, 2156–2158 (2011).
 - [45] *NCBI Sequence Read Archive* https://identifiers.org/ncbi/insdc.sra:SRP467265 (2024).

@@ -35,9 +35,18 @@ function forms(labels: string[]): string {
 const TABLE = forms(TABLE_LABELS);
 const FIGURE = forms(FIGURE_LABELS);
 
-/** A caption's label at the start of a line: `Figure 3.`, `Fig. 2:`, `Table S1 |`, `TABEL 1`. */
+/** What eLife hangs on a figure's number to name what supplements it: `Figure 1—figure supplement 2`. */
+const SUPPLEMENT =
+  '\\s?[—–-]\\s?(?:figure supplement|table supplement|source data|source code|video)';
+
+/**
+ * A float's label opening a line, and the separator after it: `Figure 3.`, `Fig. 2:`,
+ * `Table S1 |`, `Figura 1 -`, `TABEL 1`, `Fig. 4 `. A hyphen separates only before a space,
+ * so a range (`Fig. 2-4`) is none. Whether the line is a caption or a citation wrapped onto
+ * it is `markCaptions`' to say.
+ */
 export const CAPTION_START = new RegExp(
-  `^((?:Supplementary\\s+|Extended\\s+Data\\s+)?(?:${FIGURE}|${TABLE}|Scheme|Chart|Box)\\.?\\s*S?\\d+[A-Za-z]?)\\s*(?:[.:|—–]\\s*|\\s+(?=\\p{Lu})|$)`,
+  `^((?:Supplementary\\s+|Extended\\s+Data\\s+)?(?:${FIGURE}|${TABLE}|Scheme|Chart|Box)\\.?\\s*S?\\d+[A-Za-z]?(?:${SUPPLEMENT}\\s\\d+)?)(?!${SUPPLEMENT})(?:\\s*(?:[.:|—–]\\s*|-(?:\\s+|$))|\\s+|$)`,
   'u',
 );
 

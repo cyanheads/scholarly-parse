@@ -1,8 +1,9 @@
 /**
  * @fileoverview PDF → positioned text runs through the optional `unpdf` peer (a
- * serverless pdf.js build), loaded on first use. Only text is read: no page is
- * rendered and no image is decoded into output. Font names come from each page's
- * operator list, which is what makes bold and italic runs recognizable. Reading stops
+ * serverless pdf.js build), loaded on first use, with where each page paints images and
+ * paths. No page is rendered and no image is decoded into output. Font names come from each
+ * page's operator list, which is what makes bold and italic runs recognizable, and which
+ * tells the text a page's clips hide. A page set sideways is read turned upright. Reading stops
  * at document-wide budgets on text items, characters, and operators, at a page pdf.js
  * cannot read, or at the page boundary after a caller's signal is aborted, and keeps what
  * was read before it.
@@ -10,7 +11,13 @@
  */
 
 import { MissingPeerError } from '../../model/result.js';
+import { type FontFace, fontFace } from './font-face.js';
 import { type HiddenTest, hiddenFormText } from './form-text.js';
+import { type Box, type Matrix, mapBox, multiply, type OperatorList } from './operators.js';
+import { MAX_IMAGE_PIXELS, type PageGraphics, pageGraphics } from './page-images.js';
+import { type CellBudget, createCellBudget } from './painted-cells.js';
+import type { ReadBudgets } from './read-budgets.js';
+import { pageTurn, turnOf, upright } from './turn.js';
 
 /** A run of text in one font at one position, in PDF points with the origin at the page's bottom left. */
 export interface Run {
@@ -25,7 +32,10 @@ export interface Run {
   y: number;
 }
 
+/** A page as it reads: one set sideways is turned upright, its height and width with it. */
 export interface Page {
+  /** Its pictures and where its paths paint, on a page with a picture a figure could be. */
+  graphics?: PageGraphics;
   height: number;
   number: number;
   runs: Run[];
@@ -33,20 +43,9 @@ export interface Page {
 }
 
 /** What the PDF says about itself: the Info dictionary and XMP, lowercased keys. */
-export interface PdfMetadata {
+interface PdfMetadata {
   info: Record<string, unknown>;
   xmp: Record<string, unknown>;
-}
-
-/** Document-wide limits on what is read. */
-export interface ReadBudgets {
-  /** Read no further page once the operator lists read pass this many entries in all. */
-  maxOperators: number;
-  maxPages: number;
-  /** Characters across the text items read; the item that reaches it is cut. */
-  maxTextChars: number;
-  /** Text items read, blank and skipped ones included. */
-  maxTextItems: number;
 }
 
 type TextBudget = 'maxTextChars' | 'maxTextItems';
@@ -67,14 +66,15 @@ export interface LoadedPdf {
 }
 
 /** Why pdf.js could not open the file. */
-export interface PdfOpenFailure {
+interface PdfOpenFailure {
   message: string;
   reason: 'blocked' | 'malformed';
 }
 
 type UnpdfModule = typeof import('unpdf');
-type PdfjsDocument = Awaited<ReturnType<UnpdfModule['getDocumentProxy']>>;
-type PdfjsPage = Awaited<ReturnType<PdfjsDocument['getPage']>>;
+export type PdfjsDocument = Awaited<ReturnType<UnpdfModule['getDocumentProxy']>>;
+export type PdfjsPage = Awaited<ReturnType<PdfjsDocument['getPage']>>;
+type PdfjsOps = Awaited<ReturnType<UnpdfModule['getResolvedPDFJS']>>['OPS'];
 type TextContent = Awaited<ReturnType<PdfjsPage['getTextContent']>>;
 type TextItem = Extract<TextContent['items'][number], { str: string }>;
 
@@ -88,20 +88,13 @@ interface Tally {
 let unpdf: Promise<UnpdfModule> | undefined;
 
 /** Load `unpdf`. Throws when it is not installed — a setup error, not a property of the input. */
-function loadUnpdf(): Promise<UnpdfModule> {
+export function loadUnpdf(): Promise<UnpdfModule> {
   unpdf ??= import('unpdf').catch((error: unknown) => {
     unpdf = undefined;
     throw new MissingPeerError('Install "unpdf" to parse PDF: bun add unpdf', { cause: error });
   });
   return unpdf;
 }
-
-// `.B` / `.I` / `.BI` suffixes are the typesetting-house convention (`AdvOT83f7eb24.B`); `-700` is a numeric weight.
-const BOLD_FONT =
-  /bold|black|heavy|semibold|demibold|demi\b|-?medi(?:um)?\b|,bd\b|-bd\b|extrabold|ultrabold|\.BI?$|[-_]?[6-9]00\b/i;
-const ITALIC_FONT = /italic|oblique|-it\b|ital\b|-ita\b|slanted|\.B?I$/i;
-const MATH_FONT =
-  /^(?:[A-Z]{6}\+)?(?:CM(?:MI|SY|EX|BSY|MIB)\d*|MSBM|MSAM|STIX(?:Two)?Math|STIX-(?:Italic|Regular)|Cambria.?Math|Symbol|MTSY|MTMI|RMTMI|Euclid|LucidaNewMath|txsy|txmi|pxsy|pxmi|rsfs|eufm|TeX_CM_Maths)/i;
 
 /**
  * Symbol fonts embedded without a Unicode map, whose codes pdf.js reads as Latin-1: the
@@ -122,36 +115,95 @@ function printable(text: string): string {
   return out;
 }
 
-interface FontStyle {
-  bold: boolean;
+interface FontStyle extends FontFace {
   /** Code-to-character fixes for a symbol font pdf.js cannot map. */
   codes?: Record<string, string>;
-  italic: boolean;
-  math: boolean;
+  /** How far below and above their origin the font's glyphs show, in ems. */
+  reach: Reach;
+}
+
+type Reach = readonly [low: number, high: number];
+
+/** Where letters show, short of a descender's tip and of the accent on a capital. */
+const LETTER_REACH: Reach = [-0.1, 0.9];
+
+/**
+ * How far a font's glyphs show: as letters do, unless its box says they hang from their
+ * origin, as TeX's math extension sets a tall delimiter three ems below its own.
+ */
+function reachOf({ bbox, fontMatrix }: LoadedFont): Reach {
+  const em = fontMatrix?.[3] ?? 0.001;
+  const [low, high] = [(bbox?.[1] ?? 0) * em, (bbox?.[3] ?? 0) * em];
+  return high < 0.5 && low < -1 ? [low, high] : LETTER_REACH;
+}
+
+/** What pdf.js records of a font, as far as it is read here. */
+interface LoadedFont {
+  bbox?: ArrayLike<number>;
+  bold?: boolean;
+  fontMatrix?: ArrayLike<number>;
+  italic?: boolean;
+  name?: string;
 }
 
 function fontStyle(page: PdfjsPage, fontName: string, cache: Map<string, FontStyle>): FontStyle {
   const cached = cache.get(fontName);
   if (cached) return cached;
   const font = page.commonObjs.has(fontName)
-    ? (page.commonObjs.get(fontName) as
-        | { name?: string; bold?: boolean; italic?: boolean }
-        | undefined)
+    ? (page.commonObjs.get(fontName) as LoadedFont | undefined)
     : undefined;
   const name = font?.name ?? '';
   const codes = SYMBOL_CODES.find(([pattern]) => pattern.test(name))?.[1];
-  const style = {
-    bold: font?.bold === true || BOLD_FONT.test(name),
+  const face = fontFace(name);
+  const style: FontStyle = {
+    ...face,
+    bold: font?.bold === true || face.bold,
     ...(codes && { codes }),
-    italic: font?.italic === true || ITALIC_FONT.test(name),
-    math: MATH_FONT.test(name),
+    italic: font?.italic === true || face.italic,
+    reach: font ? reachOf(font) : LETTER_REACH,
   };
   cache.set(fontName, style);
   return style;
 }
 
+/**
+ * The box on the page a run shows in: its advance, by how far its font's glyphs reach. The
+ * first and last glyph may lean a fifth of an em past the advance.
+ */
+function glyphBox({ transform, width }: TextItem, [low, high]: Reach): Box {
+  const matrix = transform as unknown as Matrix;
+  const advance = width / (Math.hypot(matrix[0], matrix[1]) || 1);
+  return mapBox([-0.2, low, advance + 0.2, high], matrix);
+}
+
 /** The XMP fields the metadata reader uses. */
 const XMP_FIELDS = ['dc:title', 'dc:creator', 'prism:doi'];
+
+/** Open a PDF with pdf.js, whose images past {@link MAX_IMAGE_PIXELS} are neither decoded nor listed. */
+export async function openPdf(
+  bytes: Uint8Array,
+  options: Parameters<UnpdfModule['getDocumentProxy']>[1],
+): Promise<PdfjsDocument> {
+  const { getDocumentProxy } = await loadUnpdf();
+  // pdf.js takes ownership of the buffer it is given; a copy leaves the caller's intact.
+  return getDocumentProxy(bytes.slice(), {
+    maxImageSize: MAX_IMAGE_PIXELS,
+    verbosity: 0,
+    ...options,
+  });
+}
+
+/** A page's operator list, with what reading it takes: pdf.js's operator codes and the page's own box. */
+export async function readOperators(
+  page: PdfjsPage,
+): Promise<{ box: Box; list: OperatorList; ops: PdfjsOps }> {
+  const { argsArray, fnArray } = await page.getOperatorList();
+  // unpdf memoizes the resolved pdf.js build.
+  const { OPS: ops } = await (await loadUnpdf()).getResolvedPDFJS();
+  const [left = 0, bottom = 0, right = 0, top = 0] = page.view;
+  const list = { argsArray: argsArray as unknown[][], fnArray };
+  return { box: { bottom, left, right, top }, list, ops };
+}
 
 /**
  * Open a PDF and read the text runs of its pages until a budget, a page pdf.js cannot
@@ -166,13 +218,12 @@ export async function loadPdf(
   budgets: ReadBudgets,
   signal?: AbortSignal,
 ): Promise<LoadedPdf | PdfOpenFailure> {
-  const { getDocumentProxy } = await loadUnpdf();
+  await loadUnpdf();
   let document: PdfjsDocument;
   try {
-    // pdf.js takes ownership of the buffer it is given; a copy leaves the caller's intact.
     // From pdf.js 6 a font's PostScript name, which marks bold, italic, and math runs, reaches
     // `commonObjs` only with `fontExtraProperties`.
-    document = await getDocumentProxy(bytes.slice(), { fontExtraProperties: true, verbosity: 0 });
+    document = await openPdf(bytes, { fontExtraProperties: true });
   } catch (error) {
     const name = (error as { name?: string }).name ?? '';
     if (name === 'PasswordException')
@@ -183,6 +234,7 @@ export async function loadPdf(
     // Before any page: once a text budget stops a page mid-stream, only `destroy()` follows.
     const metadata = await readMetadata(document);
     const tally: Tally = { chars: 0, items: 0, operators: 0 };
+    const cells = createCellBudget();
     const pages: Page[] = [];
     const count = Math.min(document.numPages, budgets.maxPages);
     let stop: ReadStop | undefined;
@@ -196,12 +248,12 @@ export async function loadPdf(
       }
       let read: PageRead;
       try {
-        read = await readPage(document, number, tally, budgets);
+        read = await readPage(document, number, tally, budgets, cells);
       } catch (error) {
         stop = { error: messageOf(error), page: number };
         break;
       }
-      pages.push({ ...read.size, number, runs: runsOf(read.page, read.items, read.hidden) });
+      pages.push(pageOf(read, number));
       read.page.cleanup();
       if (read.stop) stop = { budget: read.stop, page: number };
       else if (tally.operators > budgets.maxOperators && number < count)
@@ -235,11 +287,11 @@ async function readMetadata(document: PdfjsDocument): Promise<PdfMetadata> {
 }
 
 interface PageRead {
-  /** Tells a run a form XObject draws outside its box, which the box clips from the page. */
+  graphics?: PageGraphics;
+  /** Tells a run the page draws outside its clip, such as a form XObject's text past its box. */
   hidden?: HiddenTest;
   items: TextItem[];
   page: PdfjsPage;
-  size: { height: number; width: number };
   stop?: TextBudget;
 }
 
@@ -249,19 +301,18 @@ async function readPage(
   number: number,
   tally: Tally,
   budgets: ReadBudgets,
+  cells: CellBudget,
 ): Promise<PageRead> {
   const page = await document.getPage(number);
-  const { height, width } = page.getViewport({ scale: 1 });
   const { items, stop } = await readText(page, tally, budgets);
   // The operator list loads the page's fonts, whose names mark bold, italic, and math runs.
   // Where a text budget stopped reading, the rest of the page is left unread.
-  if (stop) return { items, page, size: { height, width }, stop };
-  const { argsArray, fnArray } = await page.getOperatorList();
-  tally.operators += fnArray.length;
-  // unpdf memoizes the resolved pdf.js build, whose operator codes the form check reads.
-  const { OPS } = await (await loadUnpdf()).getResolvedPDFJS();
-  const hidden = hiddenFormText(fnArray, argsArray as unknown[][], OPS);
-  return { items, page, size: { height, width }, ...(hidden && { hidden }) };
+  if (stop) return { items, page, stop };
+  const { box, list, ops } = await readOperators(page);
+  tally.operators += list.fnArray.length;
+  const hidden = hiddenFormText(list.fnArray, list.argsArray, ops);
+  const graphics = pageGraphics(list, ops, box, cells);
+  return { items, page, ...(graphics && { graphics }), ...(hidden && { hidden }) };
 }
 
 /** Stream a page's text items, each counted toward the text budgets as it arrives. */
@@ -314,17 +365,27 @@ function take(
   return;
 }
 
-/** A page's text items as runs, the page's fonts naming their styles, less those a form's box hides. */
-function runsOf(page: PdfjsPage, items: TextItem[], hidden?: HiddenTest): Run[] {
+/**
+ * A page as the reader sees it: its text items as runs, the page's fonts naming their styles,
+ * less those its clips hide, and all of it turned upright when most of it is set sideways.
+ */
+function pageOf({ graphics, hidden, items, page }: PageRead, number: number): Page {
   const fonts = new Map<string, FontStyle>();
+  const shown = items.filter(
+    (item) =>
+      item.str.trim() !== '' &&
+      !hidden?.(item.fontName, glyphBox(item, fontStyle(page, item.fontName, fonts).reach)),
+  );
+  // The page's own box, not the viewport's: text is placed on the page before `/Rotate`.
+  const turn = pageTurn(shown);
+  const { height, matrix, width } = upright(turn, page.view);
   const runs: Run[] = [];
-  for (const item of items) {
-    if (item.str.trim() === '') continue;
-    const [a = 0, b = 0, c = 0, d = 0, x = 0, y = 0] = item.transform;
-    // Rotated text (a vertical margin stamp) is page furniture; a skew is synthetic italic.
-    if (Math.abs(b) > 0.01 || a <= 0) continue;
-    if (hidden?.(item.fontName, x, y)) continue;
-    const { codes, ...style } = fontStyle(page, item.fontName, fonts);
+  for (const item of shown) {
+    const [a, b, c, d, x, y] = multiply(item.transform as unknown as Matrix, matrix);
+    // Text turned from the rest (a margin stamp, a chart's axis title, the running header of a
+    // page set sideways) is page furniture; a skew is synthetic italic.
+    if (turnOf(a, b) !== 0) continue;
+    const { codes, reach: _, ...style } = fontStyle(page, item.fontName, fonts);
     const text = printable(
       codes ? item.str.replace(/./gsu, (char) => codes[char] ?? char) : item.str,
     );
@@ -339,5 +400,6 @@ function runsOf(page: PdfjsPage, items: TextItem[], hidden?: HiddenTest): Run[] 
       y,
     });
   }
-  return runs;
+  // A turned page's pictures are left out: their boxes are in the page's own coordinates.
+  return { height, number, runs, width, ...(graphics && turn === 0 && { graphics }) };
 }

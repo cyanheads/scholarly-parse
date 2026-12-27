@@ -1,0 +1,22 @@
+{
+  "id": "pmc-pmc7740080",
+  "format": "pdf",
+  "title": "Ultra‐Permeable Single‐Walled Carbon Nanotube Membranes with Exceptional Performance at Scale",
+  "identifiers": {
+    "doi": "10.1002/advs.202001670",
+    "pmcid": "PMC7740080"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7740080.1/PMC7740080.1.pdf",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Jue ML, Buchsbaum SF, Chen C, Park SJ, Meshot ER, Wu KJJ, et al. Ultra‐Permeable Single‐Walled Carbon Nanotube Membranes with Exceptional Performance at Scale. Advanced Science. 2020;7(24):2001670. doi:10.1002/advs.202001670",
+  "features": [
+    "two-column",
+    "research-article",
+    "untitled-sections",
+    "figures"
+  ]
+}

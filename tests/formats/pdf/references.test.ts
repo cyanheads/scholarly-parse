@@ -8,7 +8,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parsePdf } from '../../../src/formats/pdf/index.js';
+import type { Line } from '../../../src/formats/pdf/layout.js';
+import { inColumns } from '../../../src/formats/pdf/reference-columns.js';
+import { runningLines } from '../../../src/formats/pdf/reference-list.js';
+import { unheadedList } from '../../../src/formats/pdf/reference-numbers.js';
+import { references as readReferences } from '../../../src/formats/pdf/references.js';
+import { REFERENCES_HEADING } from '../../../src/formats/pdf/section-names.js';
 import type { Reference } from '../../../src/model/document.js';
+import { expectLinear } from '../../linear.js';
 import { buildPdf, paragraph, type TextSpec } from './build-pdf.js';
 
 /** A title, an introduction, and a references heading at y 560: the list under test follows. */
@@ -122,6 +129,30 @@ describe('PDF reference lists', () => {
     expect(list[2]?.text).toMatch(/^\\?\[No title\\?\]\. https:\/\/www\.medrxiv\.org\//);
   });
 
+  it('reads bare numbers running into a bracketed note', async () => {
+    const list = await references([
+      line(`1 ${FIRST}`, 0),
+      line('2 [dataset] Centre for Tests. A first survey. 2018.', 1),
+      line('3 [dataset] Centre for Tests. A second survey. 2019.', 2),
+      line(`4 ${SECOND}`, 3),
+    ]);
+    expect(list.map((entry) => entry.label)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('splits at one marker form, whatever numbers wrapped lines open with', async () => {
+    const list = await references([
+      line('(1) Smith, A.; Jones, B. First research article. J. Tests 2020, 12', 0, 76),
+      line('(2), 45-67.', 1),
+      line('(2) Jones, B. Second research article. J. Tests 2021, 13,', 2, 76),
+      line('3) 100-110.', 3),
+      line('(3) Brown, C. Third research article. J. Tests 2022, 14, 5.', 4, 76),
+      line('(4) Davis, D. Fourth research article. J. Tests 2023, 15, 6.', 5, 76),
+    ]);
+    expect(list.map((entry) => entry.label)).toEqual(['1', '2', '3', '4']);
+    expect(list[0]?.text).toMatch(/2020, 12 \(2\), 45-67\.$/);
+    expect(list[1]?.text).toMatch(/2021, 13, 3\) 100-110\.$/);
+  });
+
   it('never splits a list at a stray number opening a line', async () => {
     // A one-entry list whose wrapped line opens with a volume and issue.
     expect(
@@ -233,6 +264,23 @@ describe('PDF reference lists split at an indent (#50)', () => {
     ).toEqual([`${SMITH_TEXT} ${JONES_TEXT}`]);
   });
 
+  it('splits a hanging list whose entries run on for many lines', async () => {
+    // A crystallography paper names every author, so entries take seven lines and more.
+    const list: TextSpec[] = [];
+    for (const name of ['Adams', 'Baker', 'Clark', 'Davis']) {
+      list.push(line(`${name}, D., Foucar, L., Ardevol, A., Nass, K., Aquila, A.,`, list.length));
+      for (let i = 0; i < 6; i++)
+        list.push(line('Hau-Riege, S. P., Frank, M., Hampton, C. Y., Hajdu, J.,', list.length, 80));
+      list.push(line('& Schlichting, I. (2015). Science, 350, 445.', list.length, 80));
+    }
+    expect((await entries(list)).map((text) => text.slice(0, 9))).toEqual([
+      'Adams, D.',
+      'Baker, D.',
+      'Clark, D.',
+      'Davis, D.',
+    ]);
+  });
+
   it('never splits a flush list at each line for one indented line', async () => {
     const list: TextSpec[] = [];
     for (let i = 0; i < 8; i++) {
@@ -266,6 +314,42 @@ describe('PDF reference lists split at an indent (#50)', () => {
     ]);
   });
 
+  it('carries an entry over a page break after an abbreviation', async () => {
+    // A flush list split at its gaps: a page's first line has no gap above it to go by.
+    const set = (texts: string[], top: number): TextSpec[] => {
+      let y = top + 16;
+      return texts.map((text) => {
+        y -= /^[A-Z][a-z]+, [A-Z]\. /.test(text) ? 16 : 8;
+        return { size: 7, text, x: 72, y };
+      });
+    };
+    const [one, two] = [
+      [
+        'Adams, D. (2018). An article on roots.',
+        'Nature 1, 2-3.',
+        'Brown, E. (2019). An article',
+        'on stems and leaves. Nat. Rev.',
+      ],
+      [
+        'Neurol. 15, 732-745.',
+        'Clark, F. (2020). An article',
+        'on seeds. Cell 1, 5-9.',
+        'Davis, G. (2021). An article',
+        'on bark. Cell 2, 7-8.',
+      ],
+    ];
+    const result = await parsePdf(
+      buildPdf({ pages: [[...HEAD, ...set(one as string[], 540)], set(two as string[], 700)] }),
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.document.references.map((entry) => entry.text)).toEqual([
+      'Adams, D. (2018). An article on roots. Nature 1, 2-3.',
+      'Brown, E. (2019). An article on stems and leaves. Nat. Rev. Neurol. 15, 732-745.',
+      'Clark, F. (2020). An article on seeds. Cell 1, 5-9.',
+      'Davis, G. (2021). An article on bark. Cell 2, 7-8.',
+    ]);
+  });
+
   it('splits a flush list at its own entry gaps when it is led closer than the body', async () => {
     // Entries set 8 points apart within, 12 between, under body text led at 12.
     const list: TextSpec[] = [];
@@ -285,6 +369,249 @@ describe('PDF reference lists split at an indent (#50)', () => {
   });
 });
 
+describe('where a PDF reference list starts', () => {
+  /** The page without its references heading, and the document's references and body text. */
+  const BODY = HEAD.slice(0, -1);
+  async function parse(...pages: TextSpec[][]): Promise<{ body: string; list: string[] }> {
+    const result = await parsePdf(buildPdf({ pages }));
+    if (!result.ok) throw new Error(result.error.message);
+    const { body, references: list } = result.document;
+    return { body: JSON.stringify(body), list: list.map((entry) => entry.text) };
+  }
+  const NAMES = ['Adams', 'Baker', 'Clark', 'Davis', 'Evans', 'Fuller'];
+  const ENTRIES = NAMES.map(
+    (name, i) => `${name} A. A research article. J Tests. ${2015 + i};1:2.`,
+  );
+  const small = (texts: string[]): TextSpec[] =>
+    texts.map((text, row) => ({ size: 8, text, x: 72, y: 540 - 10 * row }));
+
+  it('reads the headings a list is set under', async () => {
+    for (const text of [
+      'Notes and references',
+      'References and notes',
+      'Bibliography',
+      'Referencias',
+      'Literaturverzeichnis',
+      'DAFTAR PUSTAKA',
+    ]) {
+      const heading: TextSpec = { font: 'bold', size: 12, text, x: 72, y: 560 };
+      const entries = [line(`1. ${FIRST}`, 0), line(`2. ${SECOND}`, 1)];
+      const { list } = await parse([...BODY, heading, ...entries]);
+      expect(list, text).toEqual([FIRST, SECOND]);
+    }
+    for (const accented of ['Références', 'RÉFÉRENCES BIBLIOGRAPHIQUES', 'Bibliografía'])
+      expect(REFERENCES_HEADING.test(accented), accented).toBe(true);
+    for (const other of ['Literature', 'Literature review', 'Reference values', 'Notes'])
+      expect(REFERENCES_HEADING.test(other), other).toBe(false);
+  });
+
+  it('finds a numbered list set under no heading, in each marker form', async () => {
+    for (const mark of [
+      (n: number) => `[${n}]`,
+      (n: number) => `(${n})`,
+      (n: number) => `${n}.`,
+      (n: number) => `${n}`,
+    ]) {
+      const { body, list } = await parse(
+        BODY,
+        small(ENTRIES.map((entry, i) => `${mark(i + 1)} ${entry}`)),
+      );
+      expect(list, mark(1)).toEqual(ENTRIES);
+      expect(body).toContain('it holds only a few entries.');
+      expect(body).not.toContain('Adams');
+    }
+  });
+
+  it('starts it after a numbered list of conclusions in the same marker form', async () => {
+    const conclusions = ['first', 'second', 'third'].map((which, i) =>
+      line(`(${i + 1}) The ${which} finding holds for every sample we weighed.`, i - 1),
+    );
+    const entries = Array.from(
+      { length: 16 },
+      (_, i) => `Author${i} A. An article. J. ${2001 + i}.`,
+    );
+    const { body, list } = await parse(
+      [...BODY, ...conclusions],
+      small(entries.map((entry, i) => `(${i + 1}) ${entry}`)),
+    );
+    expect(list).toEqual(entries);
+    expect(body).toContain('The third finding holds');
+  });
+
+  it('finds it after many numbered algorithms', async () => {
+    // Each shorter than the one before, so none of them picks up where another left off.
+    const algorithms = [7, 6, 5, 4]
+      .flatMap((steps) => Array.from({ length: steps }, (_, i) => `${i + 1}. Sample a key.`))
+      .map((text, row) => line(text, row - 1));
+    const { list } = await parse(
+      [...BODY, ...algorithms],
+      small(ENTRIES.map((entry, i) => `${i + 1}. ${entry}`)),
+    );
+    expect(list).toEqual(ENTRIES);
+  });
+
+  it('leaves numbered steps, a short list, and numbered sections in the body', async () => {
+    const steps = NAMES.map(
+      (name, i) => `${i + 1}. ${name} weighs the sample and notes the result.`,
+    );
+    expect((await parse(BODY, small(steps))).list).toEqual([]);
+    const few = ENTRIES.slice(0, 3).map((entry, i) => `${i + 1}. ${entry}`);
+    expect((await parse(BODY, small(few))).list).toEqual([]);
+    const sections = NAMES.flatMap((name, i): TextSpec[] => [
+      { font: 'bold', size: 10, text: `${i + 1}. ${name} results`, x: 72, y: 540 - 80 * i },
+      ...paragraph(
+        [
+          'In 2019 we set every page in one column of ten point text, with headings in',
+          'a bold face, as many journals do, and we close with a short list of references.',
+          'The text goes on for some lines, as the text of a section does, and it names',
+          'a year or two on the way, which a reference list would name in every entry.',
+          'Nothing here is a reference, whatever number the section it stands in has.',
+        ],
+        { y: 528 - 80 * i },
+      ),
+    ]);
+    expect((await parse(BODY, sections)).list).toEqual([]);
+  });
+});
+
+describe('where a PDF reference list ends', () => {
+  it('goes on past a numbered line in capitals', async () => {
+    const list = await references([
+      line(`1. ${FIRST}`, 0),
+      line('2. UCHIDA E, OGUCHI K, HISAOKA M, KOBAYASHI S, KAI K, YASUHARA H.', 1),
+      line('Effects of three drugs. J Tests. 1988;19:573.', 2, 86),
+      line('3. Brown C. Third research article. https://example.org/a-', 3),
+      line('07 PMID: 18426888', 4, 86),
+      line('4. Davis D. Fourth research article. Journal 2023.', 5),
+    ]);
+    expect(list.map((entry) => entry.label)).toEqual(['1', '2', '3', '4']);
+    expect(list[1]?.text).toBe(
+      'UCHIDA E, OGUCHI K, HISAOKA M, KOBAYASHI S, KAI K, YASUHARA H. Effects of three drugs. J Tests. 1988;19:573.',
+    );
+    expect(list[2]?.text).toMatch(/PMID: 18426888$/);
+  });
+
+  it('goes on past the running heads of the pages it covers', async () => {
+    // Set lower than the furniture test reads, larger than the list's own heading.
+    const running: TextSpec[] = [
+      { font: 'bold', size: 16, text: 'iTests', x: 330, y: 718 },
+      { font: 'bold', size: 9, text: 'OPEN ACCESS', x: 72, y: 714 },
+    ];
+    const entries = (from: number, top: number) =>
+      [0, 1, 2, 3].map((i) => ({
+        size: 10,
+        text: `${from + i}. Author${from + i} A. A research article. Journal ${2000 + from + i}.`,
+        x: 72,
+        y: top - 12 * i,
+      }));
+    const result = await parsePdf(
+      buildPdf({
+        pages: [
+          [...HEAD, ...entries(1, 540)],
+          [...running, ...entries(5, 690)],
+          // A page that sets one of its halves alone.
+          [running[0] as TextSpec, ...entries(9, 690)],
+          [...running, ...entries(13, 690)],
+          [...running, ...entries(17, 690)],
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.document.references.map((entry) => entry.text)).toEqual(
+      Array.from(
+        { length: 20 },
+        (_, i) => `Author${i + 1} A. A research article. Journal ${2001 + i}.`,
+      ),
+    );
+  });
+
+  it('ends at a heading of its own after it, numbered or not', async () => {
+    for (const heading of ['Author biographies', '5 Supplementary methods', 'Appendix A']) {
+      const result = await parsePdf(
+        buildPdf({
+          pages: [
+            [
+              ...HEAD,
+              line(`1. ${FIRST}`, 0),
+              line(`2. ${SECOND}`, 1),
+              { font: 'bold', size: 12, text: heading, x: 72, y: 490 },
+              line('Text of the section that follows the list, which is no part of it.', 6),
+            ],
+          ],
+        }),
+      );
+      if (!result.ok) throw new Error(result.error.message);
+      expect(result.document.references.map((entry) => entry.text)).toEqual([FIRST, SECOND]);
+    }
+  });
+});
+
+describe('PDF reference lists set in more columns than the page', () => {
+  /** Lines of 7 pt text down one column of the list, 9 points apart. */
+  const column = (texts: string[], x: number, top = 540): TextSpec[] =>
+    texts.map((text, row) => ({
+      size: 7,
+      text: text.trimStart(),
+      // A line opening with a space continues an entry, under a hanging indent.
+      x: text.startsWith(' ') ? x + 14 : x,
+      y: top - 9 * row,
+    }));
+  const entry = (n: number, name: string) => [
+    `${n}. ${name} A, Other B. ${2000 + n} A`,
+    ' study of some animals. J.',
+    ` Tests ${n}, 100-110.`,
+  ];
+  const NAMES = ['Adams', 'Baker', 'Clark', 'Davis', 'Evans', 'Fuller', 'Grant', 'Hayes', 'Irwin'];
+  const TEXTS = NAMES.map(
+    (name, i) =>
+      `${name} A, Other B. ${2001 + i} A study of some animals. J. Tests ${i + 1}, 100-110.`,
+  );
+  const block = (from: number) =>
+    NAMES.slice(from, from + 3).flatMap((name, i) => entry(from + i + 1, name));
+
+  it('reads a list in three columns under one column of text down each column', async () => {
+    const list = [...column(block(0), 72), ...column(block(3), 222), ...column(block(6), 372)];
+    expect((await references(list)).map((each) => each.text)).toEqual(TEXTS);
+  });
+
+  it('reads the columns apart when their baselines are not level', async () => {
+    const list = [...column(block(0), 72), ...column(block(3), 222, 538), ...column(block(6), 372)];
+    expect((await references(list)).map((each) => each.text)).toEqual(TEXTS);
+  });
+
+  it('keeps a number hung left of a later column with its entry', async () => {
+    // Two entries a column: too few numbers to show an edge of their own.
+    const hung = (from: number, x: number): TextSpec[] =>
+      [from, from + 1].flatMap((n, i) => [
+        { size: 7, text: `${n}.`, x, y: 540 - 27 * i },
+        { size: 7, text: `${NAMES[n - 1]} A. ${2000 + n} A study of`, x: x + 18, y: 540 - 27 * i },
+        { size: 7, text: 'the ways of some wild animals.', x: x + 18, y: 531 - 27 * i },
+        { size: 7, text: `J. Tests ${n}, 100-110.`, x: x + 18, y: 522 - 27 * i },
+      ]);
+    expect((await references([...hung(1, 72), ...hung(3, 250)])).map((each) => each.text)).toEqual(
+      [1, 2, 3, 4].map(
+        (n) =>
+          `${NAMES[n - 1]} A. ${2000 + n} A study of the ways of some wild animals. J. Tests ${n}, 100-110.`,
+      ),
+    );
+  });
+
+  it('keeps the numbers of a one-column list with their entries', async () => {
+    // A number set apart from its entry is a cell of its own, in a column too narrow for text.
+    const list = NAMES.flatMap((name, i): TextSpec[] => [
+      { size: 7, text: `${i + 1}.`, x: 72, y: 540 - 18 * i },
+      { size: 7, text: `${name} A, Other B. A study of some animals.`, x: 96, y: 540 - 18 * i },
+      { size: 7, text: `J. Tests ${i + 1}, 100-110.`, x: 96, y: 531 - 18 * i },
+    ]);
+    expect(await references(list)).toEqual(
+      NAMES.map((name, i) => ({
+        label: `${i + 1}`,
+        text: `${name} A, Other B. A study of some animals. J. Tests ${i + 1}, 100-110.`,
+      })),
+    );
+  });
+});
+
 describe('a two-column author-year list across pages with a running footer (#83)', () => {
   it('reads each entry of the Frontiers 2021 list apart, with no footer text', async () => {
     const source = new URL(
@@ -299,6 +626,154 @@ describe('a two-column author-year list across pages with a running footer (#83)
       references.filter((entry) => /frontiersin\.org|Article 786454/.test(entry.text)),
     ).toEqual([]);
     expect(references[138]?.text).toMatch(/^Zhou, K\. I\., Parisien, M\., /);
+  });
+});
+
+describe('PDF reference entries broken over lines', () => {
+  /** The first entry of a numbered list, set over the given lines. */
+  async function first(...texts: string[]): Promise<Reference | undefined> {
+    const lines = [`[1] ${texts[0]}`, ...texts.slice(1), `[2] ${SECOND}`, '[3] Roe R. J. 2022.'];
+    const specs = lines.map((text, i) => line(text, i, text.startsWith('[') ? 72 : 90));
+    const result = await parsePdf(buildPdf({ pages: [[...HEAD, ...specs]] }));
+    if (!result.ok) throw new Error(result.error.message);
+    expect(result.document.references).toHaveLength(3);
+    return result.document.references[0];
+  }
+
+  it('reads a DOI broken at any of its marks, in the entry and in its text', async () => {
+    for (const [broken, doi] of [
+      [['A. J. 2001. https://doi.org/10.1016/', 'j.cub.2007.05.069'], '10.1016/j.cub.2007.05.069'],
+      [['A. J. 2001. (doi:10.', '1016/j.cub.2007.05.069)'], '10.1016/j.cub.2007.05.069'],
+      [['A. J. 2001. https://doi.org/10.1038/ijo.', '2012.127.'], '10.1038/ijo.2012.127'],
+      [
+        ['A. J. 2001. https://doi.org/10.1128/IAI.01549-', '07 PMID: 18426888'],
+        '10.1128/iai.01549-07',
+      ],
+      [['A. J. 2001. https://doi.org/10.1038/nn-', 'abc.2'], '10.1038/nn-abc.2'],
+      [
+        ['A. J. 2001. https:/', '/doi.org/10.1177/030098589603300308'],
+        '10.1177/030098589603300308',
+      ],
+      [
+        ['A. J. 2001. https://doi.', 'org/10.1111/j.1742-4658.2005.05021.', 'x.'],
+        '10.1111/j.1742-4658.2005.05021.x',
+      ],
+      [
+        ['A. J. 2001. https://doi.org/10.1016/j.cell', '.2019.01.001'],
+        '10.1016/j.cell.2019.01.001',
+      ],
+    ] as [string[], string][]) {
+      const entry = await first(...broken);
+      expect(entry?.doi, broken.join(' | ')).toBe(doi);
+      expect(entry?.text.toLowerCase(), broken.join(' | ')).toContain(doi);
+    }
+  });
+
+  it('ends a DOI or link where its line ends it', async () => {
+    const prose = await first('A. J. 2001. https://doi.org/10.1038/nrmicro840', 'PMID: 15083155');
+    expect(prose).toMatchObject({ doi: '10.1038/nrmicro840' });
+    expect(prose?.text).toMatch(/nrmicro840 PMID: 15083155$/);
+    const next = await first('A. https://doi.org/10.1234/abc.', 'Accessed 15 Nov 2017.');
+    expect(next).toMatchObject({ doi: '10.1234/abc' });
+    expect((await first('A. J. https://www.cdc.', 'gov/nchs/hus14.pdf. Accessed 2017.'))?.url).toBe(
+      'https://www.cdc.gov/nchs/hus14.pdf',
+    );
+  });
+
+  it('keeps the hyphen of a name or a range and drops one that breaks a word', async () => {
+    const text = 'Hau-Riege, S. Serial crystallography. J. Tests 2001, 12, 1281-1290.';
+    expect(
+      (
+        await first(
+          'Hau-',
+          'Riege, S. Serial crystal-',
+          'lography. J. Tests 2001, 12, 1281-',
+          '1290.',
+        )
+      )?.text,
+    ).toBe(text);
+  });
+
+  it('reads the PubMed ID an entry prints', async () => {
+    expect((await first('A. J. 2001. PMID: 15083155'))?.pmid).toBe('15083155');
+    expect((await first('A. J. 2001. [Medline: 35914779]'))?.pmid).toBe('35914779');
+    expect((await first('A. J. 2001; 15083155.'))?.pmid).toBeUndefined();
+  });
+
+  it('reads an entry of many broken addresses in linear time', async () => {
+    const run = (text: string, y: number) =>
+      ({ bold: false, italic: false, math: false, size: 9, text, width: 90, x: 72, y }) as const;
+    const input = (n: number): Line[] =>
+      Array.from({ length: n / 20 }, (_, i) => {
+        const text = i === 0 ? '1. https://doi.org/10.1/' : 'https://a.b/10.1234/';
+        const cells = [[run(text, -i)]];
+        return {
+          bold: false,
+          cells,
+          column: 0,
+          math: 0,
+          page: 1,
+          right: 162,
+          size: 9,
+          text,
+          x: 72,
+          y: -i,
+        };
+      });
+    const at = { bodySize: 10, lineGap: 12, lines: [], printed: new Set<string>() };
+    await expectLinear(input, (lines) => readReferences(lines, at), { from: 5_000, to: 320_000 });
+  });
+});
+
+describe('finding a PDF reference list in linear time', () => {
+  /** `n` lines of `cells`, each cell `width` wide, on `pages` pages. */
+  const build = (n: number, pages: number, cells: (i: number) => [x: number, text: string][]) =>
+    Array.from({ length: n }, (_, i): Line => {
+      const runs = cells(i).map(([x, text]) => {
+        const style = { bold: false, italic: false, math: false, size: 9, y: 700 - (i % 60) };
+        return [{ ...style, text, width: 60, x }];
+      });
+      const text = cells(i)
+        .map(([, part]) => part)
+        .join(' ');
+      const page = 1 + (i % pages);
+      const { x = 0, y = 0 } = runs[0]?.[0] ?? {};
+      return {
+        bold: false,
+        cells: runs,
+        column: 0,
+        math: 0,
+        page,
+        right: x + 60,
+        size: 9,
+        text,
+        x,
+        y,
+      };
+    });
+
+  it('reads one page of rows whose cells line up nowhere or in many columns', async () => {
+    const scattered = (n: number) =>
+      build(n / 10, 1, (i) => [
+        [72 + ((i * 7) % 90), 'a b'],
+        [250 + Math.floor(i / 3) * 2, 'c d'],
+      ]);
+    await expectLinear(scattered, inColumns, { from: 5_000, to: 320_000 });
+  });
+
+  it('follows numbers that start over again and again', async () => {
+    const numbered = (n: number) =>
+      build(n / 10, 200, (i) => [[72, `${1 + (i % 7)}. Smith A. Tests. 2019.`]]);
+    const none = new Set<Line>();
+    await expectLinear(numbered, (lines) => unheadedList(lines, none), {
+      from: 5_000,
+      to: 320_000,
+    });
+  });
+
+  it('compares the heads of many pages', async () => {
+    const heads = (n: number) => build(n / 10, n / 20, (i) => [[72, `Head ${i % 3} here`]]);
+    await expectLinear(heads, runningLines, { from: 5_000, to: 320_000 });
   });
 });
 

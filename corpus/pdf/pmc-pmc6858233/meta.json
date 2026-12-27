@@ -1,0 +1,20 @@
+{
+  "id": "pmc-pmc6858233",
+  "format": "pdf",
+  "title": "Does multidisciplinary videoconferencing between a head-and-neck cancer centre and its partner hospital add value to their patient care and decision-making? A mixed-method evaluation",
+  "identifiers": {
+    "doi": "10.1136/bmjopen-2018-028609"
+  },
+  "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC6858233.1/PMC6858233.1.pdf",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "van Huizen LS, Dijkstra P, Halmos GB, van den Hoek JGM, van der Laan KT, Wijers OB, et al. Does multidisciplinary videoconferencing between a head-and-neck cancer centre and its partner hospital add value to their patient care and decision-making? A mixed-method evaluation. BMJ Open. 2019;9(11):e028609. doi:10.1136/bmjopen-2018-028609",
+  "features": [
+    "two-column",
+    "research-article",
+    "many-tables"
+  ]
+}

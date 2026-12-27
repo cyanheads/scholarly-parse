@@ -1,0 +1,14 @@
+{
+  "why": "BMJ Open article that sets two wide tables sideways: Table 4 fills page 6 and Table 5 page 8, turned a quarter counterclockwise under an upright running header and footer. Turned text was dropped as page furniture, so both tables were lost whole. The source has six tables (1A, 1B, 2, 3, 4, 5), no figure, and 41 references. The end of Table 5 is still lost, turned in one column of page 9 beside upright prose.",
+  "title": "Does multidisciplinary videoconferencing between a head-and-neck cancer centre and its partner hospital add value to their patient care and decision-making? A mixed-method evaluation",
+  "quality": "partial",
+  "tables": 6,
+  "figures": 0,
+  "references": 41,
+  "warnings": ["structure-inferred"],
+  "contains": [
+    "**Table 4.** Recommendation and its specifics",
+    "**Table 5.** Coding tree evaluation video-conferenced MDT",
+    "| 27 | Discuss radiotherapeutic scheme | 2 | 2 | 4 |"
+  ]
+}

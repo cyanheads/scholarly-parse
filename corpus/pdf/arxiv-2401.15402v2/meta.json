@@ -1,0 +1,22 @@
+{
+  "id": "arxiv-2401.15402v2",
+  "format": "pdf",
+  "title": "Universality for Three Bosons with Large, Negative Effective Range: Aspects and Addenda",
+  "identifiers": {
+    "arxiv": "2401.15402v2"
+  },
+  "url": "https://arxiv.org/pdf/2401.15402v2",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Griesshammer HW. Universality for Three Bosons with Large, Negative Effective Range: Aspects and Addenda. arXiv:2401.15402v2. 2024.",
+  "features": [
+    "figures",
+    "inline-math",
+    "display-math",
+    "single-column",
+    "preprint"
+  ]
+}

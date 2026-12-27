@@ -19,7 +19,8 @@
     "## Conflict of Interest\n\nThe authors declare that the research was conducted in the absence of any commercial or financial relationships that could be construed as a potential conflict of interest.",
     "- [139] Zhou, K. I., Parisien, M., Dai, Q., Liu, N., Diatchenko, L., Sachleben, J. R., et al. (2016).",
     "| Category | Reconstituted construct | Working pattern | Ref |",
-    "guide editing system to | Shinoda et al. |"
+    "guide editing system to targeted transcript and fusioned METTL14/FTO function to install/ | Shinoda et al. (2020) |",
+    "|  | The fusion of ALKBH5 and dCas13b | SgRNA guides editing system to targeted transcript and fusioned ALKBH5 functions to erase m^6A modification | Li et al. (2020b) |"
   ],
   "notContains": [
     "Edited by",

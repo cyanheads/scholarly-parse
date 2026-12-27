@@ -1,0 +1,19 @@
+{
+  "why": "Nature Communications article with an introduction under no heading that opens on a dropped initial, and subsections headed inside their paragraphs in a bold font under headings whose font states no weight. Pins the introduction in the body, the subsections under Results, and Discussion and Methods beside it.",
+  "quality": "partial",
+  "abstractStartsWith": "Coral reefs are under increasing stress from local and global factors.",
+  "sectionTitles": [
+    "Results",
+    "Changes in environmental conditions",
+    "Intertidal and subtidal communities",
+    "Discussion",
+    "Methods"
+  ],
+  "contains": [
+    "Coral reefs are under rapid decline, putting the food and livelihoods of hundreds of millions of dependent people at risk.",
+    "\n## Discussion\n",
+    "\n### Intertidal and subtidal communities\n"
+  ],
+  "references": 55,
+  "figures": 4
+}

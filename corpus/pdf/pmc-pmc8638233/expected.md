@@ -27,7 +27,7 @@ As more tests for infection by the virus became available, testing sites were in
 
 A time-series study of testing in various countries and U.S. states found that hospitalizations for COVID-19 increased 2 weeks after negative tests rose in jurisdictions where on- demand testing was allowed. That finding lent support to the hypothesis that people who tested negative were engaging in activities that increased their exposure to such an extent that, whatever the benefit of tracing the contacts of those who tested positive, the benefit was more than offset. In countries that tested only people in high-risk groups, lower hospitalizations were found 2 weeks after increases in tests [11].
 
-Testing advocates cited New Zealand and Slovakia as examples of the effectiveness of testing [12]. New Zealand did not allow on-demand testing. Slovakia changed from testing the symptomatic and vulnerable to ondemand testing in October, 2020 with disastrous results. Slovakia’s COVID-19 deaths per population were among the lowest of national rates during March–October, 2020; then soared to be among the highest during November, 2020 through April, 2021 [13].
+Testing advocates cited New Zealand and Slovakia as examples of the effectiveness of testing [12]. New Zealand did not allow on-demand testing. Slovakia changed from testing the symptomatic and vulnerable to on-demand testing in October, 2020 with disastrous results. Slovakia’s COVID-19 deaths per population were among the lowest of national rates during March–October, 2020; then soared to be among the highest during November, 2020 through April, 2021 [13].
 
 The purpose of this paper is to report research based on two hypotheses. Adjusted for other risk factors: 1. Cumulative COVID-19 mortality in U.S. counties as of mid-April, 2021 was higher in relation to the percent of voters who voted for Donald Trump in 2016. 2. Cumulative COVID-19 mortality was higher in relation to greater numbers of negative tests.
 
@@ -51,37 +51,74 @@ The other state, Washington, was not included because the model would be over sp
 
 ## Results
 
-The results of the Poisson regression are presented in percent of African Americans and Hispanics and a lower percent of the population with a high school or better education. The economic indicators predicted more deaths in counties with lower median family income, greater income inequality and lower percent unemployment prior to the pandemic.
-
-**Table 1.** COVID-19 deaths were higher in counties with more negative SARS CoV-2 tests and a higher percent of the 2016 vote for Donald Trump. Each of the indicators of increased crowding were predictive of more deaths. Of the three indicators of preexistent conditions known to increase severity of the disease, increases in deaths were associated with a greater percentage of persons with diabetes but the opposite was true of percent obese in a county. The Medicare cardiovascular discharge rate was not statistically significant. More deaths were associated with a larger percent of the population 65 years or older, a greater
-
-*Table content not available (no-rows).*
+The results of the Poisson regression are presented in Table 1. COVID-19 deaths were higher in counties with more negative SARS CoV-2 tests and a higher percent of the 2016 vote for Donald Trump. Each of the indicators of increased crowding were predictive of more deaths. Of the three indicators of preexistent conditions known to increase severity of the disease, increases in deaths were associated with a greater percentage of persons with diabetes but the opposite was true of percent obese in a county. The Medicare cardiovascular discharge rate was not statistically significant. More deaths were associated with a larger percent of the population 65 years or older, a greater percent of African Americans and Hispanics and a lower percent of the population with a high school or better education. The economic indicators predicted more deaths in counties with lower median family income, greater income inequality and lower percent unemployment prior to the pandemic.
 
 **Table 1.** Poisson Regression Coefficients and 95 Percent Confidence Intervals of Hypothesized Predictors of COVID-19 Mortality Among 217 U.S. Counties, April, 2021
 
-*Table content not available (no-rows).*
+|  |  |
+| --- | --- |
+|  | COVID-19 Deaths (95% C.I.) |
+| Negative tests | .030 (.024, .036) |
+| Percent vote Trump | .010 (.009, .011) |
+| Log (population/square kilometer) | .020 (.011, .029) |
+| Average persons per household | 1.786 (1.729, 1.843) |
+| Log (Average employees per business) | .011 (−.006, .026) |
+| Log (Average religious per number of congregations) | .231 (.206, .256) |
+| Log (claimed social acquaintances) | .031 (.006, .056) |
+| Percent obese in the population | −.009 (−.012, −.006) |
+| Percent diabetic in the population | .050 (.043, .057) |
+| Cardiovascular hospital discharge rate | −.001 (−.002, .001) |
+| Median age | .027 (.023 .031) |
+| Percent aged 65 and older | .028 (.025, .031) |
+| Percent adults finished high school | −.006 (−.008, −.004) |
+| Log (median family income) | −1.065(− 1.017, − 1.113) |
+| Income inequality | .046 (.033, .059) |
+| Percent unemployed before COVID-19 | −.360 (−.399, −.321) |
+| Percent African American | .025 (.018, .032) |
+| Percent Hispanic | .035 (.025, .045) |
+| California | −.114 (−.150, −.078) |
+| Florida | .037 (−.011, .085) |
+| New York | .412 (.374, .450) |
+| Pennsylvania | .479 (.434, .524) |
+| Texas | −.046 (−.092, −.003) |
+| Intercept | −3.68 |
 
 Since each factor is measured on a different scale from the others, the magnitude of the regression coefficients does not represent relative importance.
 
-Since regression coefficients can be distorted by correlation among predictor variables, the regression estimates of negative SARS CoV-2 tests and percent Trump vote were examined in relation each to each other as well as the other predictor variables. The results are in the population. These correlations are strong enough to raise concern regarding the coefficient on the Trump vote.
-
-**Table 2.** Negative tests per population and percent Trump vote were not significantly correlated. Negative tests were weakly correlated to percent obesity (inverse), percent of adults who finished high school, median family income and income inequality, but not strongly enough to be concerned about the coefficient on negative tests. These weak associations could not distort the coefficient substantially. A relatively higher percent Trump vote was correlated to lower population density per square kilometer, fewer occupants per residence, more diabetics per population, more cardiovascular hospitalizations, higher percent of high school graduates, lower income inequality and lower percent Hispanics in
-
-*Table content not available (no-rows).*
+Since regression coefficients can be distorted by correlation among predictor variables, the regression estimates of negative SARS CoV-2 tests and percent Trump vote were examined in relation each to each other as well as the other predictor variables. The results are in Table 2. Negative tests per population and percent Trump vote were not significantly correlated. Negative tests were weakly correlated to percent obesity (inverse), percent of adults who finished high school, median family income and income inequality, but not strongly enough to be concerned about the coefficient on negative tests. These weak associations could not distort the coefficient substantially. A relatively higher percent Trump vote was correlated to lower population density per square kilometer, fewer occupants per residence, more diabetics per population, more cardiovascular hospitalizations, higher percent of high school graduates, lower income inequality and lower percent Hispanics in the population. These correlations are strong enough to raise concern regarding the coefficient on the Trump vote.
 
 ## Discussion
 
-The results further support the hypothesis that ondemand testing resulted in behavior that increased spread of the SARS-CoV-2 virus by those whose tests were negative. Apparently, many ignored warnings that a negative test did not justify travel or other behavior that increased risk of exposure. The statistical control for numerous other risk factors failed to erase the association of COVID-19 deaths with testing.
+The results further support the hypothesis that on-demand testing resulted in behavior that increased spread of the SARS-CoV-2 virus by those whose tests were negative. Apparently, many ignored warnings that a negative test did not justify travel or other behavior that increased risk of exposure. The statistical control for numerous other risk factors failed to erase the association of COVID-19 deaths with testing.
 
 Even without the adverse behavioral effect, on-demand testing is clearly not necessary to contain spread of the virus. For example, as of April, 2021, New Zealand had a COVID-19 death rate of 5 per million population compared to 1742 per million population in the U.S. [23]. New Zealand tested only those with symptoms and was much more efficient than the U.S. in enforcing quarantines of incoming travelers and orders to shelter in place, physically distance and wear masks [24]. New Zealand is more urbanized than the U.S.; 87% of the population lives in urban areas compared to 82% in the U.S. [25].
 
-In the U.S., home test kits became available in a variety of retail outlets in April, 2021. The Centers for Disease Control and Prevention recommends that they be used
+In the U.S., home test kits became available in a variety of retail outlets in April, 2021. The Centers for Disease Control and Prevention recommends that they be used only by those who think they may have been exposed to the virus and that the results of the test should be reported to their health care practitioner [26]. Given the results of on-demand testing thus far, many users are unlikely to follow those recommendations. More convenient availability of the tests is likely to lead to increased risky behavior of those who test negative. SARS CoV-2 RNA can become part of the human genome such that people who have been infected test positive long after they are no longer a risk to others [27]. To the extent that is the case, required testing to return to work, school or engage in other activities will become discriminatory. Control of the virus in the U.S. and most countries is now substantially dependent on the extent of vaccinations and the prospect that vaccines will be effective against mutating variants as well as continued physical distancing and mask use in higher risk situations.
 
-**Table 2.** Least Squares Regression of Negative SARS COV-2 Tests Per Million Population and Percent Trump Vote by Hypothesized
+**Table 2.** Least Squares Regression of Negative SARS COV-2 Tests Per Million Population and Percent Trump Vote by Hypothesized Predictors of COVID-19 Mortality, 217 U.S. Counties, April 2021
 
-*Table content not available (no-rows).*
-
-Predictors of COVID-19 Mortality, 217 U.S. Counties, April 2021 only by those who think they may have been exposed to the virus and that the results of the test should be reported to their health care practitioner [26]. Given the results of on-demand testing thus far, many users are unlikely to follow those recommendations. More convenient availability of the tests is likely to lead to increased risky behavior of those who test negative. SARS CoV-2 RNA can become part of the human genome such that people who have been infected test positive long after they are no longer a risk to others [27]. To the extent that is the case, required testing to return to work, school or engage in other activities will become discriminatory. Control of the virus in the U.S. and most countries is now substantially dependent on the extent of vaccinations and the prospect that vaccines will be effective against mutating variants as well as continued physical distancing and mask use in higher risk situations.
+|  |  |  |
+| --- | --- | --- |
+|  | Log (Negative Tests/million population) (95% C.I.) | Percent Trump Vote (95% CI) |
+| Percent Trump vote | −.006 (−.016, .004) |  |
+| Log (population/square kilometer) | −.120 (−.012, .252) | − 3.89 (− 5.560,− 2.220) |
+| Average persons per household | −.345 (− 1.207, .489) | − 14.298 (− 29.496,− 3.100) |
+| Log (Average employees per business) | 0.050 (−.200, .304) | 1.099 (− 2.306, 4.504) |
+| Log (Average religious per number of congregations) | .337 (−.078, .752) | 3.864 (− 1.639, 9.367) |
+| Log (claimed social acquaintances) | −.103 (−.473, .266) | 2.011 (− 2.900, 6.920) |
+| Percent obese in the population | .044 (.005, .083) | .137 (−.378, .652) |
+| Percent diabetic in the population | −.015 (−.116, .086) | 1.726 (.405, 3.047) |
+| Cardiovascular hospital discharge rate | −.010 (−.023, .003) | .031 (.136, .484) |
+| Median age | −.029 (−.088, .030) | −.461 (− 1.246, .324) |
+| Percent aged 65 and older | .002 (−.043, .039) | .030 (−.520, .580) |
+| Percent adults finished high school | −.028 (−.045, −.010) | .340 (.109, .571) |
+| Log (median family income) | .985 (.269, 1.701) | 2.929 (− 6.951, 12.449) |
+| Income inequality | .320 (.119, .521) | − 5.550 (− 8.094, − 3.006) |
+| Percent unemployed before COVID-19 | −.249 (−.740, .242) | − 7.614 (− 14.060, − 1.168) |
+| Percent African American | .021 (−.097, .039) | − 0.333 (− 1.904, 1.239) |
+| Percent Hispanic | −.070 (−.256, −.117) | − 2.845 (− 5.285, −-.403) |
+| Intercept | −9.048 | 46.704 |
+| R^2 | .23 | .68 |
 
 ## Conclusions
 
@@ -122,30 +159,30 @@ Springer Nature remains neutral with regard to jurisdictional claims in publishe
 ## References
 
 - [1] Robertson LS. Predictors of COVID-19-confirmed cases and fatalities in 883 U.S. counties with a population of 50,000 or more: Estimated effect of initial prevention policies. J Urban Health 2021;98(2):205–10. https://doi.org/10.1 007/s11524-021-00514-5.
-- [2] Hughes L, Silva R. In rural America, resentment over COVID-19 shutdowns is colliding with rising case numbers. Yahoo News; 2020. https://news.yahoo. com/rural-america-resentment-over-covid-120203073.html.
-- [3] Paz C. All the President’s lies about the coronavirus. The Atlantic; 2020. https://www.theatlantic.com/politics/archive/2020/11/trumps-lies-aboutcoronavirus/608647/.
+- [2] Hughes L, Silva R. In rural America, resentment over COVID-19 shutdowns is colliding with rising case numbers. Yahoo News; 2020. https://news.yahoo.com/rural-america-resentment-over-covid-120203073.html.
+- [3] Paz C. All the President’s lies about the coronavirus. The Atlantic; 2020. https://www.theatlantic.com/politics/archive/2020/11/trumps-lies-about-coronavirus/608647/.
 - [4] Perlroth N. This is how they tell me the world ends. New York: Bloomsbury; 2021.
-- [5] Adolph C, Amano K, Jensen BB, Fullman F, Wilkerson J. Pandemic politics: timing state-level social distancing responses to COVID-19. J Heal Polit Policy Law. 2021;46:211–33. https://read.dukeupress.edu/jhppl/article/4 6/2/211/166718/Pandemic-Politics-Timing-State-Level-Social. https://doi. org/10.1215/03616878-8802162.
+- [5] Adolph C, Amano K, Jensen BB, Fullman F, Wilkerson J. Pandemic politics: timing state-level social distancing responses to COVID-19. J Heal Polit Policy Law. 2021;46:211–33. https://read.dukeupress.edu/jhppl/article/4 6/2/211/166718/Pandemic-Politics-Timing-State-Level-Social. https://doi.org/10.1215/03616878-8802162.
 - [6] Gadarian SK, Goodman SW, Pepinsky TB. Partisanship, health behavior, and policy attitudes in the early stages of the COVID-19 pandemic. PLoS One. 2021;16(4):e0249596. https://doi.org/10.1371/journal.pone.0249596.
 - [7] Clinton J, Cohen J, Lapinski JS, Trussler M. Partisan pandemic: how partisanship and public health concerns affect individuals’ social distancing during COVID-19: SSRN; 2020. https://doi.org/10.2139/ssrn.3633934.
 - [8] Kahane LH. Politicizing the mask: political, economic and demographic factor affecting mask wearing behavior in the USA. East Econ J. 2021;47(2): 163–83. https://doi.org/10.1057/s41302-020-00186-0#citeas.
 - [9] Lash RR, Moonan PK, Byers BL, Bonacci RA, Bonner KE, Donahue M, et al. COVID-19 case investigation and contact tracing in the US, 2020. JAMA Netw Open. 2021;4(6):e2115850. https://doi.org/10.1001/jamanetworkopen.2 021.15850.
 - [10] Alfonso YN, Leider JP, Resnick B, McCullough JM, Bishel D. U.S. public health neglected: Flat or declining spending left states ill equipped to respond to COVID-19. Health Aff (Millwood). 2020. https://drive.google.com/file/d/1 niEBl5fUQ814XxJR35dmCmiDOfCEmIua/view.
-- [11] Robertson LS. Did people’s behavior after receiving COVID-19 tests contribute to the spread? J Public Health. 2021. https://www.ncbi.nlm.nih. gov/pmc/articles/PMC7928719/.
+- [11] Robertson LS. Did people’s behavior after receiving COVID-19 tests contribute to the spread? J Public Health. 2021. https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7928719/.
 - [12] Mina MJ, Andersen KO. COVID-19 testing: one size does not fit all. Science. 2021;371(6525):126–7. https://doi.org/10.1126/science.abe9187.
 - [13] Robertson LS. COVID-19 prevention: successes and debacles. Morrisville: Lulu Press; 2021.
-- [14] Worldometer.info, 2021. https://www.worldometers.info/coronavirus/ country/us. Accessed 23 Apr 2021. Robertson *BMC Public Health* (2021) 21:2203 Page 6 of 6
-- [15] 2016 U.S. county election results. US_County_Level_Election_Results_08-20/ 2016_US_County_Level_Presidential_Results.csv at master · tonmcg/US\_ County_Level_Election_Results_08-20 · GitHub. Accessed 15 Apr 2021.
-- [16] U.S. Census County Data Files. https://www.census.gov/quickfacts/fact/note/ US/LND110210. Accessed 10 May 2020.
-- [17] U.S. Department of Agriculture. County-level data sets. USDA ERS - Countylevel Data Sets. Accessed 13 May 2020.
+- [14] Worldometer.info, 2021. https://www.worldometers.info/coronavirus/country/us. Accessed 23 Apr 2021. Robertson *BMC Public Health* (2021) 21:2203 Page 6 of 6
+- [15] 2016 U.S. county election results. US_County_Level_Election_Results_08-20/2016_US_County_Level_Presidential_Results.csv at master · tonmcg/US\_ County_Level_Election_Results_08-20 · GitHub. Accessed 15 Apr 2021.
+- [16] U.S. Census County Data Files. https://www.census.gov/quickfacts/fact/note/US/LND110210. Accessed 10 May 2020.
+- [17] U.S. Department of Agriculture. County-level data sets. USDA ERS - County-level Data Sets. Accessed 13 May 2020.
 - [18] Robert Wood Johnson Foundation. Rankings data and Documentation. 2019 CSV Analytic Data. Rankings Data & Documentation | County Health Rankings & Roadmaps. Accessed 13 May 2020.
 - [19] Centers for Disease Control and Prevention. Interactive Atlas of Heart Disease and Stroke Tables. Interactive Atlas of Heart Disease and Stroke Tables (cdc.gov). Accessed 13 May 2020.
 - [20] Association of Religious Data Archives. U.S. Religious Census. Religious Congregations and Membership Study, 2010 (County File). Download | U.S. Religion Census: Religious Congregations and Membership Study, 2010 (County File) | Data Archive | The Association of Religion Data Archives (thearda.com). Accessed 12 May 2020.
 - [21] Olson RS. U.S. racial diversity by county. U.S. Racial Diversity by County | Dr. Randal S. Olson (randalolson.com).
-- [22] Coronavirus (COVID-19) deaths worldwide per one million population as of April 29, 2021. Statista.com. https://www.statista.com/statistics/1104709/ coronavirus-deaths-worldwide-per-million-inhabitants/. Accessed 29 Apr 2020.
-- [23] Baker MG, Wilson N, Anglemyer A. Successful elimination of COVID-19 transmission in New Zealand. N Engl J Med. 2020;383(8):e56. https://doi. org/10.1056/NEJMc2025203?query=featured_coronavirus.
-- [24] The World Bank. Urban population (% of total population). https://data. worldbank.org/indicator/SP.URB.TOTL.IN.ZS. Accessed 14 May 2020.
-- [25] Centers for Disease Control and Prevention. COVID-19. 2021. https://www. cdc.gov/coronavirus/2019-ncov/testing/self-testing.html. Accessed 20 May 2020.
-- [26] Zhang L, Richards A, Barrasa MI, Hughes SH, Young RA, Jaenisch R. Response to Parry et al.: Strong evidence for genomic integration of SARS- CoV-2 sequences and expression in patient tissues. Proc Nat Acad Sci. 2021; 118(21):e2105968118. https://doi.org/10.1073/pnas.2105968118 .
-- [27] Watson K. Over a third of republicans do not want the COVID vaccine – so what next? CBS News; 2021. https://www.cbsnews.com/news/covid-vaccinerepublican-hesitancy/.
+- [22] Coronavirus (COVID-19) deaths worldwide per one million population as of April 29, 2021. Statista.com. https://www.statista.com/statistics/1104709/coronavirus-deaths-worldwide-per-million-inhabitants/. Accessed 29 Apr 2020.
+- [23] Baker MG, Wilson N, Anglemyer A. Successful elimination of COVID-19 transmission in New Zealand. N Engl J Med. 2020;383(8):e56. https://doi.org/10.1056/NEJMc2025203?query=featured_coronavirus.
+- [24] The World Bank. Urban population (% of total population). https://data.worldbank.org/indicator/SP.URB.TOTL.IN.ZS. Accessed 14 May 2020.
+- [25] Centers for Disease Control and Prevention. COVID-19. 2021. https://www.cdc.gov/coronavirus/2019-ncov/testing/self-testing.html. Accessed 20 May 2020.
+- [26] Zhang L, Richards A, Barrasa MI, Hughes SH, Young RA, Jaenisch R. Response to Parry et al.: Strong evidence for genomic integration of SARS-CoV-2 sequences and expression in patient tissues. Proc Nat Acad Sci. 2021; 118(21):e2105968118. https://doi.org/10.1073/pnas.2105968118 .
+- [27] Watson K. Over a third of republicans do not want the COVID vaccine – so what next? CBS News; 2021. https://www.cbsnews.com/news/covid-vaccine-republican-hesitancy/.
 - [28] Morgenstern H. Ecologic studies in epidemiology: concepts, principles and methods. Ann Rev Pub Heal. 1995;16(1):61–8. https://doi.org/10.1146/a nnurev.pu.16.050195.000425.

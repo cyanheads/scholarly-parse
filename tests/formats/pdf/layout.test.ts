@@ -11,21 +11,7 @@ import { layout } from '../../../src/formats/pdf/layout.js';
 import { loadPdf, type Run } from '../../../src/formats/pdf/load.js';
 import { DEFAULT_BUDGETS } from '../../../src/formats/pdf/parse.js';
 import { expectLinear } from '../../linear.js';
-
-/** A run at 6 points a character, so `x` values line up with the text before them. */
-function run(text: string, x: number, y: number, fields: Partial<Run> = {}): Run {
-  return {
-    bold: false,
-    italic: false,
-    math: false,
-    size: 12,
-    text,
-    width: 6 * text.length,
-    x,
-    y,
-    ...fields,
-  };
-}
+import { run } from './build-run.js';
 
 /** The texts of a corpus PDF's lines on `page`. */
 async function corpusLines(fixture: string, page: number): Promise<string[]> {
@@ -76,12 +62,13 @@ describe('layout', () => {
   it('reads a regular-face quotation mark hugging a bold word as part of a bold line', () => {
     const bold = (text: string, x: number) => run(text, x, 600, { bold: true });
     const regular = (text: string, x: number) => run(text, x, 600);
+    // Bold marks a line only beside text that is not.
+    const text = run('Body text set in the ordinary face runs on under the bold line.', 72, 560);
     // Runs are 6 points a character: a word space is 4 points, a mark abutting its word 0.
     const lineOf = (runs: Run[]) =>
-      layout([{ height: 792, number: 1, runs, width: 612 }]).lines.map((line) => [
-        line.text,
-        line.bold,
-      ]);
+      layout([{ height: 792, number: 1, runs: [...runs, text], width: 612 }])
+        .lines.slice(0, 1)
+        .map((line) => [line.text, line.bold]);
     expect(
       lineOf([
         bold('Acts as a', 72),
@@ -294,6 +281,25 @@ describe('layout', () => {
       expect(lines.filter(([column]) => column === -1)).toHaveLength(1);
     });
 
+    it('keeps the short last line of full-width text with the lines over it', () => {
+      const wide = (text: string, y: number) => run(text, 72, y, { size: 9, width: 460 });
+      const lines = pageLines([
+        ...columns(700, 6),
+        wide('Text set across the page runs past the gutter, line after line,', 600),
+        run('and ends short of it.', 72, 588, { size: 9 }),
+        wide('The next paragraph is set across the page as the last one was,', 576),
+        run('ending short too, at the foot.', 72, 564, { size: 9 }),
+        run('A line beside it.', 320, 564, { size: 9 }),
+      ]);
+      expect(lines.slice(12)).toEqual([
+        [-1, 'Text set across the page runs past the gutter, line after line,'],
+        [-1, 'and ends short of it.'],
+        [-1, 'The next paragraph is set across the page as the last one was,'],
+        [0, 'ending short too, at the foot.'],
+        [1, 'A line beside it.'],
+      ]);
+    });
+
     describe('a table under its caption at the foot of the page (#49)', () => {
       /** A caption at y 570 with nothing beside it, then 7 pt rows from the cells `[text, x]` of each row. */
       const table = (caption: string, rows: [string, number][][]): Run[] => [
@@ -341,6 +347,155 @@ describe('layout', () => {
             .slice(0, 20)
             .map(([column]) => column),
         ).toEqual([...Array(10).fill(0), ...Array(10).fill(1)]);
+      });
+
+      it('reads its rows whole under a caption that itself runs past the gutter', () => {
+        const rows: [string, number][][] = [
+          [
+            ['Test name', 72],
+            ['Fifth day', 340],
+          ],
+          [
+            ['HIV', 72],
+            ['Nonreactive', 200],
+          ],
+        ];
+        const caption = 'Table 3 Viral and serological tests of every patient by day of stay';
+        expect(footLines([...columns(), ...table(caption, rows)])).toEqual([
+          [-1, caption],
+          [-1, 'Test name Fifth day'],
+          [-1, 'HIV Nonreactive'],
+        ]);
+      });
+
+      it('keeps its caption with rows whose cells run past the gutter and none starts right of it', () => {
+        const caption = 'Table 1 Participants';
+        const rows: [string, number][][] = [
+          [
+            ['Site', 72],
+            ['Count', 276],
+          ],
+          [
+            ['University site 1', 72],
+            ['Health and care professionals of every grade', 276],
+          ],
+        ];
+        expect(pageLines([...columns(), ...table(caption, rows)]).slice(20)).toEqual([
+          [-1, caption],
+          [-1, 'Site Count'],
+          [-1, 'University site 1 Health and care professionals of every grade'],
+        ]);
+      });
+
+      it('leaves columns of small text under it, a reference list, in their columns', () => {
+        const caption = 'Table 3 Viral and serological tests of every patient by day of stay';
+        const rows: [string, number][][] = [
+          [
+            ['HIV', 72],
+            ['Reactive', 340],
+          ],
+        ];
+        // Set off by a gap, and close under the table where each entry fills its column.
+        for (const top of [500, 544]) {
+          const list = [0, 1, 2].flatMap((i) => [
+            run(`Left entry ${i}`, 72, top - 9 * i, { size: 7, width: 230 }),
+            run(`Right entry ${i}`, 320, top - 9 * i, { size: 7, width: 230 }),
+          ]);
+          expect(footLines([...columns(), ...table(caption, rows), ...list]).slice(2)).toEqual([
+            [0, 'Left entry 0'],
+            [0, 'Left entry 1'],
+            [0, 'Left entry 2'],
+            [1, 'Right entry 0'],
+            [1, 'Right entry 1'],
+            [1, 'Right entry 2'],
+          ]);
+        }
+      });
+
+      it('reads on past a row whose two cells are as wide as the page’s columns', () => {
+        // BMJ: the first two cells of a wrapped line sit a word space apart, so the line reads
+        // as two cells, one filling each half, over a line of three.
+        const wide = (text: string, x: number, y: number) =>
+          run(text, x, y, { size: 7, width: 230 });
+        const lines = footLines([
+          ...columns(),
+          run('Table 3 Variables', 72, 570, { size: 8 }),
+          run('Effectiveness of', 72, 556, { size: 7 }),
+          run('The degree to which', 200, 556, { size: 7 }),
+          run('We conducted', 330, 556, { size: 7 }),
+          wide('advisory boards influenced policy using', 72, 546),
+          wide('outcomes, which varied by context', 330, 546),
+          run('evidence', 200, 536, { size: 7 }),
+          run('Contextual', 72, 522, { size: 7 }),
+          run('Structures', 200, 522, { size: 7 }),
+          run('Included', 330, 522, { size: 7 }),
+        ]);
+        expect(lines).toEqual([
+          [-1, 'Table 3 Variables'],
+          [-1, 'Effectiveness of The degree to which We conducted'],
+          [-1, 'advisory boards influenced policy using outcomes, which varied by context'],
+          [-1, 'evidence'],
+          [-1, 'Contextual Structures Included'],
+        ]);
+      });
+
+      it('keeps two tables captioned side by side in their own columns', () => {
+        const beside = [
+          run('Table 3 Tests', 72, 570, { size: 8 }),
+          run('Table 4 Doses', 340, 570, { size: 8 }),
+          run('HIV', 72, 556, { size: 7 }),
+          run('Low', 340, 556, { size: 7 }),
+        ];
+        expect(footLines([...columns(), ...beside])).toEqual([
+          [0, 'Table 3 Tests'],
+          [0, 'HIV'],
+          [1, 'Table 4 Doses'],
+          [1, 'Low'],
+        ]);
+      });
+
+      it('keeps them apart when the second label is a line under the first', () => {
+        // AOSIS: the second label is level with the short last line of the first caption.
+        const beside = [
+          run('Table 3 Mean yield of every cultivar', 72, 570, { size: 9 }),
+          run('by season', 72, 560, { size: 9 }),
+          run('Table 4', 340, 560, { size: 9 }),
+          run('Mean depth of the flower', 340, 550, { size: 9 }),
+          run('HIV', 72, 545, { size: 7 }),
+          run('Low', 340, 535, { size: 7 }),
+        ];
+        expect(footLines([...columns(), ...beside])).toEqual([
+          [0, 'Table 3 Mean yield of every cultivar'],
+          [0, 'by season'],
+          [0, 'HIV'],
+          [1, 'Table 4'],
+          [1, 'Mean depth of the flower'],
+          [1, 'Low'],
+        ]);
+      });
+
+      it('reads on over rows of short cells set as large as the text, a header or a row', () => {
+        // Frontiers: a header set at the text's size, its last cell wrapped, over small rows.
+        const text = (words: string, x: number, y: number) => run(words, x, y, { size: 9 });
+        const small = (words: string, x: number, y: number) => run(words, x, y, { size: 7 });
+        const lines = footLines([
+          ...columns(),
+          run('Table 3 Primers', 72, 570, { size: 8 }),
+          text('Gene', 72, 556),
+          text('Sequence', 200, 556),
+          text('Product', 340, 556),
+          text('size', 340, 545),
+          text('(bp)', 460, 545),
+          small('actB', 72, 532),
+          small('GGC ATG', 200, 532),
+          small('200', 340, 532),
+        ]);
+        expect(lines).toEqual([
+          [-1, 'Table 3 Primers'],
+          [-1, 'Gene Sequence Product'],
+          [-1, 'size (bp)'],
+          [-1, 'actB GGC ATG 200'],
+        ]);
       });
 
       it('keeps the columns of a table in one column and of rows set above their caption', () => {
@@ -433,68 +588,72 @@ describe('layout', () => {
     });
   });
 
-  describe('a first-page margin column', () => {
-    /**
-     * A 7 pt sidebar of `count` lines at x 50 beside `prose` lines of 10 pt prose from x 190,
-     * each sidebar line level with a prose line.
-     */
-    const sidebarPage = (count: number, prose = count): Run[] =>
-      Array.from({ length: Math.max(count, prose) }, (_, i) => [
-        ...(i < count
-          ? [run(`Sidebar line ${i + 1}`, 50, 600 - 12 * i, { size: 7, width: 60 })]
-          : []),
-        ...(i < prose
-          ? [
-              run(
-                `Abstract line ${i + 1} set in the body size across the measure`,
-                190,
-                600 - 12 * i,
-                { size: 10, width: 300 },
-              ),
-            ]
-          : []),
-      ]).flat();
+  describe('large type set beside text', () => {
+    /** Body lines under what is tested, so the page's text has a size to be larger than. */
+    const under = Array.from({ length: 8 }, (_, i) =>
+      run(`line ${i} of the text that goes on below it all`, 50, 500 - i * 11, { size: 10 }),
+    );
+    const texts = (runs: Run[]) => lineTexts([...runs, ...under]).slice(0, -under.length);
 
-    it('reads the margin’s lines apart, ahead of the page’s others', () => {
-      const { lines } = layout([{ height: 792, number: 1, runs: sidebarPage(6), width: 612 }]);
-      expect(lines.map((line) => [line.column, line.text])).toEqual([
-        ...Array.from({ length: 6 }, (_, i) => [-2, `Sidebar line ${i + 1}`]),
-        ...Array.from({ length: 6 }, (_, i) => [
-          0,
-          `Abstract line ${i + 1} set in the body size across the measure`,
+    it('puts a dropped initial back before its word', () => {
+      const beside = (text: string, y: number) => run(text, 78, y, { size: 10 });
+      expect(
+        texts([
+          run('C', 50, 600, { size: 41, width: 27 }),
+          beside('oral reefs are under rapid', 621),
+          beside('decline, and the livelihoods', 610.5),
+          beside('of hundreds of millions are at', 600),
+          run('risk because of it, as shown in', 50, 589, { size: 10 }),
         ]),
+      ).toEqual([
+        'Coral reefs are under rapid',
+        'decline, and the livelihoods',
+        'of hundreds of millions are at',
+        'risk because of it, as shown in',
       ]);
     });
 
-    it('needs five small cells before the edge: four leave the sidebar on its rows', () => {
-      // Six prose lines, so the prose-wide cells after the edge are enough either way.
-      const columns = (count: number) =>
-        layout([{ height: 792, number: 1, runs: sidebarPage(count, 6), width: 612 }]).lines.map(
-          (line) => [line.column, line.cells.length],
-        );
-      expect(columns(5)).toEqual([...Array(5).fill([-2, 1]), ...Array(6).fill([0, 1])]);
-      expect(columns(4)).toEqual([...Array(4).fill([0, 2]), ...Array(2).fill([0, 1])]);
+    it('keeps the space after an initial that is a word', () => {
+      expect(
+        texts([
+          run('A', 50, 611, { size: 27, width: 18 }),
+          run('repetitive episode of partial', 72, 623, { size: 10 }),
+          run('collapse of the upper airway', 68.5, 611, { size: 10 }),
+        ]),
+      ).toEqual(['A repetitive episode of partial', 'collapse of the upper airway']);
     });
 
-    it('seeks the edge in time linear in a page of cells', async () => {
-      // Every prose-wide cell starts at an x of its own within the band an edge may lie in, so
-      // each is a candidate edge; the text is too short for the gutter search to count it.
-      const page = (n: number) => {
-        const width = 40 * n;
-        const runs = Array.from({ length: n }, (_, i) => [
-          run('a', 1, 13 * n - 12 * i, { size: 7, width: 2 }),
-          run('abc', width * (0.12 + (0.2 * i) / n), 13 * n - 12 * i, {
-            size: 10,
-            width: width / 5,
-          }),
-        ]).flat();
-        return [{ height: 14 * n, number: 1, runs, width }];
-      };
-      // The edge is found: the `a` cells read apart as the margin.
-      expect(new Set(layout(page(2_000)).lines.map((line) => line.column))).toEqual(
-        new Set([-2, 0]),
-      );
-      await expectLinear(page, layout, { from: 2_000, to: 32_000 });
+    it('leaves a large letter that no line of text shares a baseline with', () => {
+      expect(
+        texts([
+          run('B', 50, 600, { size: 27, width: 18 }),
+          run('a photograph of the site', 72, 612, { size: 10 }),
+          run('taken in the first summer', 72, 604, { size: 10 }),
+        ]).join(' '),
+      ).not.toContain('Ba photograph');
+    });
+
+    it('drops a square set before a heading, which reached over the lines around it', () => {
+      expect(
+        texts([
+          run('■', 50, 600, { size: 32, width: 10 }),
+          run('INTRODUCTION', 67, 604, { bold: true, size: 10.5 }),
+          run('Dolomite is a carbonate of', 50, 589.5, { size: 10 }),
+        ]),
+      ).toEqual(['INTRODUCTION', 'Dolomite is a carbonate of']);
+    });
+
+    it('is looked for in time linear in a page of runs', async () => {
+      const page = (n: number): Run[] =>
+        Array.from({ length: n }, (_, i) =>
+          i % 2
+            ? run('C', 50, 700 - (i % 600), { size: 41, width: 27 })
+            : run('oral reefs are under rapid', 78, 720 - (i % 600), { size: 10 }),
+        );
+      await expectLinear(page, (runs) => layout([{ height: 792, number: 1, runs, width: 612 }]), {
+        from: 2_000,
+        to: 32_000,
+      });
     });
   });
 
@@ -556,6 +715,192 @@ describe('margin lines and lines that span the gutter', () => {
       ]),
     ]);
     expect(lines).toContain('Algerian 12,2 0,08');
+  });
+
+  it('takes the page number off the line of text it is set beside', () => {
+    // Royal Society Open Science: the number stands right of the body, level with a page's first line.
+    const opening = (page: number, text: string, last: string) =>
+      at(page, [
+        run(text, 72, 737, { size: 10, width: 440 }),
+        run(last, 526, 737, { size: 9, width: 5 * last.length }),
+        ...body(20, 700),
+      ]);
+    const first = (pages: ReturnType<typeof at>[]) =>
+      layout(pages)
+        .lines.filter((line) => line.y === 737)
+        .map((line) => [line.text, line.cells.length]);
+    const words = [
+      'contributes to knowledge of the limits',
+      'reactive scope model as a guide',
+      'only a few days, it would mislead',
+    ];
+    expect(first(words.map((text, i) => opening(i + 9, text, `${i + 9}`)))).toEqual(
+      words.map((text) => [text, 1]),
+    );
+    // Numbers that do not run on with the pages are cells of the text.
+    expect(first(words.map((text, i) => opening(i + 9, text, `${2 * i + 9}`)))).toEqual(
+      words.map((text, i) => [`${text} ${2 * i + 9}`, 2]),
+    );
+  });
+
+  it('drops the notices that a table or figure goes on over a page, wherever they stand', () => {
+    const notices = [
+      'Table 1 continued on next page',
+      '(Table 2 continues on next page)',
+      '(Continued from previous page)',
+      'Continued on next page',
+      '(Continued)',
+      'Continued',
+    ];
+    const kept = ['Continued use of the drug', 'Table 1 (continued)', 'Discontinued'];
+    const lines = texts([
+      at(1, [
+        ...body(20, 700),
+        ...[...notices, ...kept].map((text, i) => cell(text, 72, 420 - 14 * i)),
+      ]),
+    ]);
+    expect(lines.slice(20)).toEqual(kept);
+  });
+
+  describe('the frame the body text sets', () => {
+    /** An 8 pt line from the page's left margin, outside the frame `body()` sets at x 72. */
+    const small = (text: string, x: number, y: number, width = 4 * text.length) =>
+      run(text, x, y, { size: 8, width });
+
+    it('drops margin text beside the body: line numbers, a stamp, a sidebar in its own size', () => {
+      const lines = texts([
+        at(1, [
+          ...body(20, 700),
+          run('12', 40, 700 - 6, { size: 10, width: 10 }),
+          run('Vol:.(1234567890)', 5, 2, { size: 8, width: 58 }),
+          small('Edited by', 10, 646),
+          small('A. Funder', 10, 634),
+        ]),
+      ]);
+      expect(lines).toHaveLength(20);
+    });
+
+    it('drops a sidebar’s own lines where another shares a row with the body', () => {
+      // `Funding: the` sits on a body line's baseline, so that row's first cell, in the
+      // sidebar's size, is over the lines under it, which fall between body lines.
+      const lines = texts([
+        at(1, [
+          ...body(40, 700),
+          small('Funding: the', 10, 640),
+          small('grant office', 10, 622),
+          small('of the state', 10, 610),
+        ]),
+      ]);
+      expect(lines).not.toContain('grant office');
+      expect(lines).not.toContain('of the state');
+    });
+
+    it('is measured on pages of one size, so a landscape page keeps its own margins (#92)', () => {
+      const landscape = {
+        height: 612,
+        number: 2,
+        runs: [run('A label the landscape page sets right of it', 600, 300, { size: 8 })],
+        width: 792,
+      };
+      expect(texts([at(1, body(20, 700)), landscape])).toContain(
+        'A label the landscape page sets right of it',
+      );
+    });
+
+    it('spares a line of a block that reaches into the frame: a row label, a wrapped cell (#92)', () => {
+      const row = (y: number, cells: [string, number][]) =>
+        cells.map(([text, x]) => small(text, x, y));
+      const lines = texts([
+        at(1, [
+          ...body(20, 700),
+          ...row(400, [
+            ['MC4R', 20],
+            ['Known', 200],
+            ['Yes', 540],
+          ]),
+          ...row(382, [['Lipids', 20]]),
+          ...row(364, [
+            ['PCSK9', 20],
+            ['Novel', 200],
+            ['Yes', 540],
+          ]),
+          ...row(355, [['(Evolocumab)', 540]]),
+          ...row(346, [['since 2015', 540]]),
+        ]),
+      ]);
+      expect(lines.slice(20)).toEqual([
+        'MC4R Known Yes',
+        'Lipids',
+        'PCSK9 Novel Yes',
+        '(Evolocumab)',
+        'since 2015',
+      ]);
+    });
+
+    it('spares a label between two rows of a table, over none of their cells', () => {
+      // MDPI: a group's label is centred on its rows, in the margin the table spans into.
+      const row = (y: number) => [
+        small('0.94', 200, y),
+        small('0.71', 300, y),
+        small('12', 400, y),
+      ];
+      const between = [...row(400), small('Clip_005', 10, 394), ...row(388)];
+      expect(texts([at(1, [...body(20, 700), ...between])]).slice(20)).toEqual([
+        '0.94 0.71 12',
+        'Clip_005',
+        '0.94 0.71 12',
+      ]);
+      // Under the last row it is a line of the margin.
+      const under = [...row(400), ...row(388), small('Clip_005', 10, 376)];
+      expect(texts([at(1, [...body(20, 700), ...under])]).slice(20)).toEqual([
+        '0.94 0.71 12',
+        '0.94 0.71 12',
+      ]);
+    });
+
+    it('drops a float’s own DOI set in the margin under the table or caption it names', () => {
+      const lines = texts([
+        at(1, [
+          ...body(20, 700),
+          small('Alpha', 20, 400),
+          small('0.94', 300, 400),
+          small('https://doi.org/10.1371/journal.pone.0310152.t001', 4, 388, 60),
+          small('Beta', 20, 376),
+        ]),
+      ]);
+      expect(lines.slice(20)).toEqual(['Alpha 0.94', 'Beta']);
+    });
+
+    it('spares a heading set over text that starts in the margin with it', () => {
+      const wide = (text: string, y: number) => run(text, 10, y, { size: 9, width: 500 });
+      const lines = texts([
+        at(1, [
+          ...body(20, 700),
+          run('References', 10, 420, { bold: true, size: 10, width: 50 }),
+          wide('1. Funder, A. A first entry set across the page and its margin.', 405),
+          wide('2. Funder, B. A second entry set across the page and its margin.', 393),
+        ]),
+      ]);
+      expect(lines).toContain('References');
+    });
+
+    it('is applied in time linear in a page of margin lines', async () => {
+      const page = (n: number) => {
+        const height = 400 + 12 * n;
+        return [
+          {
+            height,
+            number: 1,
+            runs: [
+              ...body(20, height - 100),
+              ...Array.from({ length: n }, (_, i) => small('ab', 10, height - 360 - 12 * i)),
+            ],
+            width: 612,
+          },
+        ];
+      };
+      await expectLinear(page, layout, { from: 2_000, to: 32_000 });
+    });
   });
 
   it('keeps a superscript ending a line that spans the gutter on that line', () => {

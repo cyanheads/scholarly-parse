@@ -459,7 +459,9 @@ function jatsProblems(document: ScholarlyDocument, source: string, plain: string
   if (modelFigures < figures)
     problems.push(`${figures} <fig> in the source, ${modelFigures} figures parsed`);
   const supplements = sourceSupplements(source);
-  const modelSupplements = countBlocks(document, 'supplement');
+  // A footnote is text, so a file one holds is named in it: `(file: data.xlsx)`.
+  const named = document.footnotes.reduce((sum, { text }) => sum + count(text, /\(file: /g), 0);
+  const modelSupplements = countBlocks(document, 'supplement') + named;
   if (modelSupplements !== supplements)
     problems.push(
       `${supplements} supplementary files in the source, ${modelSupplements} supplements parsed`,
@@ -502,17 +504,26 @@ function teiProblems(document: ScholarlyDocument, source: string): string[] {
 
 /**
  * `<figure>`s not inside another `<figure>` (a subfigure panel is part of its float),
- * leaving out algorithm floats, which the parser writes as a caption and code.
+ * leaving out algorithm and code floats, which the parser writes as a caption and code:
+ * those of class `ltx_float_algorithm`, and those of class `ltx_float` around a listing, as
+ * algorithm2e's (`ltx_float ltx_algorithm`) are.
  */
 function topLevelFigures(source: string): number {
   let depth = 0;
   let found = 0;
-  for (const [, closing, attributes = ''] of source.matchAll(/<(\/?)figure(?=[\s/>])([^>]*)>/g)) {
+  for (const match of source.matchAll(/<(\/?)figure(?=[\s/>])([^>]*)>/g)) {
+    const [, closing, attributes = ''] = match;
     if (closing) {
       depth--;
       continue;
     }
-    if (depth === 0 && !/\bltx_float_algorithm\b/.test(attributes)) found++;
+    const isCode = () =>
+      /\bltx_float_algorithm\b/.test(attributes) ||
+      (/\bltx_float\b/.test(attributes) &&
+        /\bltx_listing\b/.test(
+          source.slice(match.index, source.indexOf('</figure>', match.index)),
+        ));
+    if (depth === 0 && !isCode()) found++;
     if (!attributes.endsWith('/')) depth++;
   }
   return found;

@@ -1,0 +1,26 @@
+{
+  "why": "Springer Nature's sn-jnl class in Computer Modern: a caption's label is bold (CMBX8) with no punctuation after it, so only the font's name tells `Fig. 2 (Colour on-line) …` from prose, and italics (CMTI10) read as emphasis. The source has two table captions and six figure captions. The slide embedded as Fig. 1 holds a footer past its own box, over that caption's first line, which must not be read.",
+  "title": "Universality for Three Bosons with Large, Negative Effective Range: Aspects and Addenda",
+  "quality": "partial",
+  "abstractKinds": ["main"],
+  "abstractStartsWith": "Resummed-Range Effective Field Theory is the consistent non-relativistic Effective Field Theory",
+  "sectionTitles": [
+    "Introduction",
+    "A Digest of the Formalism",
+    "A Curated Selection of Results",
+    "Conclusion",
+    "Author Contributions",
+    "Data Availability Statement",
+    "Competing Interests"
+  ],
+  "figures": 6,
+  "tables": 2,
+  "references": 21,
+  "warnings": ["structure-inferred"],
+  "contains": [
+    "**Fig. 1.** (Colour on-line) 2B poles in the complex momentum plane",
+    "**Fig. 2.** (Colour on-line) Diagram of the 3B Faddeev integral equation. Double line: 2B amplitude.",
+    "**Fig. 4.** (Colour on-line) Dependence of the binding momenta of the ground and first three exited states",
+    "Using an idea by Gattobigio *et al.* [20]"
+  ]
+}

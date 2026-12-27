@@ -22,6 +22,13 @@
   "warnings": [
     "structure-inferred"
   ],
+  "contains": [
+    "| Aldosterone synthase inhibitors (Baxdrostat; Lorundrostat) | Hypertension | Yes (Baxdrostat); Yes (Lorundrostat) |",
+    "| *LPA* | HF, HFrEF | GWAS, MR | Known | ASO, siRNA | Pelacarsen, Olpasiran, Zerlasiran, Lepodisiran | ASCVD | No |",
+    "| Sotatercept, Bimagrumab | Pulmonary arterial hypertension, obesity | Yes (Sotatercept); No (Bimagrumab) |",
+    "| *Lipids* |  |  |  |  |  |  |  |\n| *PCSK9* |",
+    "| Other Mechanisms |  |  |  |  |  |  |  |\n| *PPP1CB* | HF | MR | Novel | AAV | AB-1002 | HF | No |"
+  ],
   "notContains": [
     "### A) Leptin"
   ]

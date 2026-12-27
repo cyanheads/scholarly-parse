@@ -253,7 +253,7 @@ C(x) = G0(x)=G(x):
 
 The function *fitdist(:,gamma)* estimates the shape and scale parameters with 95% confidence interval.
 
-### 3.2 Choice of vaccination function V(t)
+### 3.2 Choice of vaccination function *V*(*t*)
 
 We assume that the vaccination function *V*(*t*) that is started at time *t* = *t*\_{0, follows the function}
 
@@ -267,7 +267,7 @@ V(t) = (20)
 
 where, *N* is the total population size, *L* is the proportion of the population expected to be vaccinated, *k* is the rate of vaccination, *V*\_0 is the number of vaccination at time *t* = *t*\_0, and the associated parameter values are listed in Table 1.
 
-### 3.3 Estimation of ϕ(t) and ψ(t)
+### 3.3 Estimation of *ϕ*(*t*) and *ψ*(*t*)
 
 Due to the lack of availability of sector data, that is separate data incorporating the impacts of comorbidity and the ones without, we take an initial simplifying step by assuming that *ϕj* � *ϕ* and *ψj* � *ψ*, for *j* = 1, 2, � � �, *N*. We use the data of vaccine-induced immunity from [35] and fit (least square fitting) the function *ϕ*(*t*) as follows (see Fig 2a and 2b)
 
@@ -275,7 +275,7 @@ Due to the lack of availability of sector data, that is separate data incorporat
 
 �(t) = a e− t−c1b1 (21)
 
-where, *a*\_1 = 0.9411 with 95% CI (0.8886, 0.9937), *b*\_1 = 117.8 with 95% CI (113.5, 122), and *c*\_1 = 92.44 with 95% CI (86.06, 98.82) (Fig 2a). The goodness of fit is as follows: SSE = 0.2807, R- square = 0.9308, Adjusted R-square = 0.9273 and RMSE = 0.08483.
+where, *a*\_1 = 0.9411 with 95% CI (0.8886, 0.9937), *b*\_1 = 117.8 with 95% CI (113.5, 122), and *c*\_1 = 92.44 with 95% CI (86.06, 98.82) (Fig 2a). The goodness of fit is as follows: SSE = 0.2807, R-square = 0.9308, Adjusted R-square = 0.9273 and RMSE = 0.08483.
 
 **Table 1.** Parameter values.
 
@@ -304,7 +304,7 @@ Now we fit the same data of vaccine-induced immunity with a stretched power-law 
 
 �(t) = a2tb2e− c2td2 (22)
 
-*c*\_2 = 5.01 × 10^{−6} with 95% CI (−1.398 × 10^{−5}, 2.4 × 10^{−5}), *d*\_2 = 2.412 with 95% CI (1.747, 3.077) (Fig 2b). The goodness of fit is as follows: SSE = 0.2218, R-square = 0.9453, Adjusted R- square = 0.941 and RMSE = 0.0764. It must be noted that death due to natural causes versus death due to infection have two different timescales of operation; the former is way more protracted than the latter, an aspect that plays a major role in ascribing average values to death rates in comorbidity models.
+*c*\_2 = 5.01 × 10^{−6} with 95% CI (−1.398 × 10^{−5}, 2.4 × 10^{−5}), *d*\_2 = 2.412 with 95% CI (1.747, 3.077) (Fig 2b). The goodness of fit is as follows: SSE = 0.2218, R-square = 0.9453, Adjusted R-square = 0.941 and RMSE = 0.0764. It must be noted that death due to natural causes versus death due to infection have two different timescales of operation; the former is way more protracted than the latter, an aspect that plays a major role in ascribing average values to death rates in comorbidity models.
 
 We observe that the stretched power law function (22) gives better fitting to the data as compared to the Gaussian function (21). To check the robustness of the choice of the stretched power law function (22) we compared the goodness of fit with other possible candidates such as the Gaussian function and, acquisition-fading function.
 
@@ -314,7 +314,7 @@ c(t) = a e− c33 (23)
 
 where, *a*\_{3 = 1.035 with 95% CI (0.8742, 1.195),} *b*\_{3 =} −206.6 with 95% CI (−704.3, 291) and *c*\_{3 =} 1133 with 95% CI (500.3, 1765).
 
-### 3.4 Estimation of transmission rate β(τ)
+### 3.4 Estimation of transmission rate β(*τ*)
 
 We assume that the transmission rate β(*τ*) is proportional to the viral load *P*(*τ*), i.e., β(*τ*) = *cP* (*τ*), where, *c* is a proportionality constant and it depends upon the transmission rate (which mainly depends on the behavioral aspects and not on the virus variants) between infected and susceptible individuals. We fit the function *P*(*τ*) with the experimental data of viral load depending on the number of hours post-infection as available in [39]. In [39], the authors experimented to understand the viral replication kinetics of SARS-CoV-2 variants in ex vivo cultures of the human respiratory tract and the experiment was performed up to 71 hourspost-infection. Also, we assume that after 10 days of the days-post-infection, the viral load becomes negligible [40]. Using all these information, we fit *P*(*τ*) by the following function (Fig 4):
 
@@ -330,7 +330,7 @@ where, *a*\_{4 = 1.829} × 10^5 with 95% CI (1.805 × 10^5, 1.852 × 10^5), *b*\
 
 **Fig 4.** Viral load. Viral load as a function of the days post infection. The blue dots are the real experimental data for Omicron variant taken from [39]. The red curve is the gamma function fitted to the blue dots. The shaded region represents the 95% confidence interval of the fitted function. The details of the fitted parameter values are given in the text. https://doi.org/10.1371/journal.pone.0310152.g004
 
-### 3.5 Estimation of r(t) and d(t)
+### 3.5 Estimation of *r*(*t*) and *d*(*t*)
 
 In the literature on epidemic modelling, the choice of gamma distributions to model distributed recovery period is well known [41–43]. However, the use of bimodal gamma distributions in epidemic modeling can indeed provide a more accurate representation of the recovery or death rate functions when there are distinct groups with different time intervals. From a linear combination of two different gamma distributions, we can capture the variability in the recovery or death times more effectively. The recovery and death distributions used in [35] and are given by:
 
@@ -346,9 +346,9 @@ where, *b*\_1 G(*a*\_1) *d*\_1 G(*c*\_1) and *b*\_2 G(*a*\_2) *d*\_2 G(*c*\_2) A
 
 In this section, we study the influence of the existence of multiple strains on the epidemic progression in a population. Here the parameter κ accounts for the existence of multiple strains. A higher value of κ implies the co-existence of prominent strains with very different transmission rates. In Fig 6, we plot *I*(*t*) for different choices of κ. We observe that as the value of κ increases, the number of epidemic peaks also increases and the peaks appear relatively frequently. This finding points to multiple infection waves for epidemics driven by multiple strains compared to a single wave for single-strained infections. However, the maximum height of individual peaks is seen to decrease as has been recently observed with the Covid second and third waves [9].
 
-**Fig 6.** Plot of I(t) for different choice of κ. The associated parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g006
+**Fig 6.** Plot of *I*(*t*) for different choice of κ. The associated parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g006
 
-**Fig 7.** Plot of I(t) for different choice of κ. (a) κ = 1; (b) κ = 2; (c) κ = 3. The bold colored curves correspond to *c*\_{3 = 1133 in formula (23). The light colored curves} correspond to 20 randomly chosen values of *c*\_3 in the interval [1033, 1233]. The other associated parameter values are chosen as estimated before and as in Table 1.
+**Fig 7.** Plot of *I*(*t*) for different choice of κ. (a) κ = 1; (b) κ = 2; (c) κ = 3. The bold colored curves correspond to *c*\_{3 = 1133 in formula (23). The light colored curves} correspond to 20 randomly chosen values of *c*\_3 in the interval [1033, 1233]. The other associated parameter values are chosen as estimated before and as in Table 1.
 
 To explain the sensitivity of the model parameters on the model outcome *I*(*t*), we randomly chose 20 values of *c*\_3 (in formula (23)) within the interval [1033, 1233]. The outcome *I*(*t*) is shown in Fig 7. In this figure, the bold color curves correspond to *c*\_{3 = 1133, while the light} color curves correspond to the 20 randomly chosen values of *c*\_{3. This simulation result demon-} strates that the model outcome *I*(*t*) is sensitive to the model parameters, although the principal trend of the outcome remains largely unchanged. Another important observation is that the first epidemic peak is not sensitive to the parameter *c*\_{3. This is because, at the beginning of the} epidemic, the acquired immunity function (as described in (23)) is not very influential, and as the epidemic progresses, this acquired immunity function causes variations in *I*(*t*). Similar sensitivity analyzes were performed for other parameters, but the main trend of the outcome remained nearly the same.
 
@@ -382,7 +382,7 @@ Z T
 
 J (a) = min c I(t; a)dt + d (27)
 
-**Fig 9.** Plot of cost function J (a). Plot of cost function J (*a*) for *c* = 0.01, *d* = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g009
+**Fig 9.** Plot of cost function J (*a*). Plot of cost function J (*a*) for *c* = 0.01, *d* = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g009
 
 where, *I*(*t*; *a*) denotes the number of infected at time *t* for a given *a*. The Fig 9 shows the plot of the cost function defined in relation (27). Fig 9 provides valuable insights into the behavior of the cost function concerning the gap between two consecutive vaccinations. Fig 9 shows that the cost function more or less remains at the minimum when the gap between two successive vaccinations falls within the range of 3 to 8 months. However, the plot takes an interesting turn when the gap between consecutive vaccinations exceeds 9 months. Beyond this point, the cost function begins to rise abruptly.
 
@@ -392,7 +392,7 @@ This critical observation suggests that excessively long intervals between vacci
 
 A vaccination campaign focuses on two major aspects, the effectiveness of the vaccines and the rate of vaccination. These two factors can depend on the decision-makers. Thus it is important to understand the effect of vaccine efficacy and the rate of vaccination on the cost function. In Fig 10, we plot the cost function J for two different vaccine efficacies. We notice that if the vaccine efficacy is less (red curve in Fig 10) then the cost function remain at the minimum if the gap between the successive vaccination varies between 3 to 6 months. In contrast, if the vaccine efficacy is larger (blue curve in Fig 10) then the cost function stays at a minimum if the gap between the successive vaccinations varies between 3 to 9 months. This observation suggests that highly effective vaccines may allow for more extended gaps between vaccinations, potentially reducing the frequency and cost of vaccination while still achieving effective epidemic control. Fig 11 shows the plot of the cost function J for two different vaccination rates. This figure shows that a higher vaccination rate provides more flexibility in increasing the gap between campaigns while still controlling the epidemic effectively and minimizing costs. The results are reminiscent of the recent experiences concerning COVID-19 vaccines [9]. This insight suggests that decision-makers should carefully consider both vaccine efficacy and vaccination rate when designing vaccination strategies to achieve cost-effective epidemic control.
 
-**Fig 10.** Plot of cost function J (a) for different vaccine efficacy functions. Green: corresponds to formula (21) and Red: corresponds to formula (21) multiplied by 0.7. The parameter values: c = 0.01, d = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g010
+**Fig 10.** Plot of cost function J (*a*) for different vaccine efficacy functions. Green: corresponds to formula (21) and Red: corresponds to formula (21) multiplied by 0.7. The parameter values: c = 0.01, d = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g010
 
 ### 4.5 Effect of co-existing strains
 
@@ -408,9 +408,9 @@ We estimate the relevant time-distributed parameters with the help of available 
 
 It is important to mention that, the Table 1 enlists parameter values (*N*, *V*\_{0,} *L*, *k*, *c*, α, κ, *b*, �) that are extracted from data modeling together with functions (*ϕ*(*t*), *ψ*(*t*), *P*(*τ*), *r*(*t*), *d*(*t*), *V*(*t*)) that have been implemented in contemporary references (all cited in the text, with the exception of *V*(*t*)). There are no known references to confirm the parameter values predicted. However, as the confidence intervals and supporting sensitivity analysis demonstrate, the model is sufficiently generic and robust against changes in parameter values, a prediction that awaits validation from future experiments.
 
-**Fig 11.** Plot of cost function J (a) for different vaccination rates. The left panel corresponds to formula (20) with the rate of vaccination *k* = 0.001 (green) and *k* = 0.003 (red). The right panel corresponds to the plot of the cost function with corresponding colors. The parameter values: c = 0.01, d = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g011
+**Fig 11.** Plot of cost function J (*a*) for different vaccination rates. The left panel corresponds to formula (20) with the rate of vaccination *k* = 0.001 (green) and *k* = 0.003 (red). The right panel corresponds to the plot of the cost function with corresponding colors. The parameter values: c = 0.01, d = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g011
 
-**Fig 12.** Plot of cost function J (a) for different values of κ. The green and red curves correspond to κ = 2 and κ = 1 respectively. The parameter values: c = 0.01, d = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g012
+**Fig 12.** Plot of cost function J (*a*) for different values of κ. The green and red curves correspond to κ = 2 and κ = 1 respectively. The parameter values: c = 0.01, d = 5, and all other parameter values are chosen as estimated before and as in Table 1. https://doi.org/10.1371/journal.pone.0310152.g012
 
 A critical insight arising from our findings is the paramount importance of determining the optimal gap between two consecutive vaccine doses. We emphasize that this determination should be driven by a meticulous analysis of the evolving level of immunity within the population. To address this, we propose an optimal control strategy aimed at minimizing both the number of infections and the economic costs associated with vaccination efforts. This approach underscores the need for a tailored and strategic vaccination plan that considers the interplay of factors such as population immunity, vaccine efficacy against different strains, and the cost-effectiveness of each vaccination effort. In summary, our primary objective has been to contribute to the understanding of the optimal gap between two consecutive vaccinations. Our findings highlight the complexity of disease control strategies, advocating for a more nuanced and adaptable approach that accounts for the interplay of immunity dynamics, multiple strains, and vaccination frequency in shaping effective public health interventions.
 
@@ -432,44 +432,44 @@ Writing – original draft: Samiran Ghosh, Malay Banerjee, Amit K. Chattopadhyay
 - [2] Xing Weijia, Hejblum Gilles, Leung Gabriel M, and Valleron Alain-Jacques. Anatomy of the epidemiological literature on the 2003 sars outbreaks in hong kong and toronto: a time-stratified review. *PLoS medicine*, 7(5):e1000272, 2010. https://doi.org/10.1371/journal.pmed.1000272 PMID: 20454570
 - [3] Chen H, Smith GJD, Li KS, Wang J, Fan XH, Rayner JM, et al. Establishment of multiple sublineages of h5n1 influenza virus in asia: implications for pandemic control. *Proceedings of the National Academy of Sciences*, 103(8):2845–2850, 2006. https://doi.org/10.1073/pnas.0511120103 PMID: 16473931
 - [4] Kilpatrick A Marm, Chmura Aleksei A, Gibbons David W, Fleischer Robert C, Marra Peter P, and Daszak Peter. Predicting the global spread of h5n1 avian influenza. *Proceedings of the National Academy of Sciences*, 103(51):19368–19373, 2006. https://doi.org/10.1073/pnas.0609227103 PMID: 17158217
-- [5] Girard Marc P, Tam John S, Assossou Olga M, and Kieny Marie Paule. The 2009 a (h1n1) influenza virus pandemic: A review. *Vaccine*, 28(31):4895–4902, 2010. https://doi.org/10.1016/j.vaccine.2010. 05.031 PMID: 20553769
+- [5] Girard Marc P, Tam John S, Assossou Olga M, and Kieny Marie Paule. The 2009 a (h1n1) influenza virus pandemic: A review. *Vaccine*, 28(31):4895–4902, 2010. https://doi.org/10.1016/j.vaccine.2010.05.031 PMID: 20553769
 - [6] Smith Gavin JD, Vijaykrishna Dhanasekaran, Bahl Justin, Lycett Samantha J, Worobey Michael, Pybus Oliver G, et al. Origins and evolutionary genomics of the 2009 swine-origin h1n1 influenza a epidemic. *Nature*, 459(7250):1122–1125, 2009. https://doi.org/10.1038/nature08182 PMID: 19516283
 - [7] Frieden Thomas R, Damon Inger, Bell Beth P, Kenyon Thomas, and Nichol Stuart. Ebola 2014—new challenges, new global response and responsibility. *The New England Journal of Medicine*, 371 (13):1177–1180, 2014. https://doi.org/10.1056/NEJMp1409903 PMID: 25140858
-- [8] Holmes Edward C, Dudas Gytis, Rambaut Andrew, and Andersen Kristian G. The evolution of ebola virus: Insights from the 2013–2016 epidemic. *Nature*, 538(7624):193–200, 2016. https://doi.org/10. 1038/nature19790 PMID: 27734858
-- [9] Chattopadhyay Amit K, Choudhury Debajyoti, Ghosh Goutam, Kundu Bidisha, and Nath Sujit Kumar. Infection kinetics of covid-19 and containment strategy. *Scientific reports*, 11(1):11606, 2021. https:// doi.org/10.1038/s41598-021-90698-2 PMID: 34078929
+- [8] Holmes Edward C, Dudas Gytis, Rambaut Andrew, and Andersen Kristian G. The evolution of ebola virus: Insights from the 2013–2016 epidemic. *Nature*, 538(7624):193–200, 2016. https://doi.org/10.1038/nature19790 PMID: 27734858
+- [9] Chattopadhyay Amit K, Choudhury Debajyoti, Ghosh Goutam, Kundu Bidisha, and Nath Sujit Kumar. Infection kinetics of covid-19 and containment strategy. *Scientific reports*, 11(1):11606, 2021. https://doi.org/10.1038/s41598-021-90698-2 PMID: 34078929
 - [10] Cacho´ n-Zagalaz Javier, Sa´ nchez-Zafra Marı´a, Sanabrias-Moreno De´ borah, Gonza´ lez-Valero Gabriel, Lara-Sa´nchez Amador J, and Zagalaz-Sa´ nchez Marı´a Luisa. Systematic review of the literature about the effects of the covid-19 pandemic on the lives of school children. *Frontiers in psychology*, 11:569348, 2020. https://doi.org/10.3389/fpsyg.2020.569348 PMID: 33162910
 - [11] Brauer Fred. Compartmental models in epidemiology. In *Mathematical epidemiology*, pages 19–79. Springer, 2008.
 - [12] Martcheva Maia. *An introduction to mathematical epidemiology*, volume 61. Springer, 2015.
 - [13] Tolles Juliana and Luong ThaiBinh. Modeling epidemics with compartmental models. *Jama*, 323 (24):2515–2516, 2020. https://doi.org/10.1001/jama.2020.8420 PMID: 32459319
 - [14] Hethcote Herbert W and Van den Driessche P. Some epidemiological models with nonlinear incidence. *Journal of Mathematical Biology*, 29(3):271–287, 1991. https://doi.org/10.1007/BF00160539 PMID: 2061695
 - [15] Fenichel Eli P, Castillo-Chavez Carlos, Graziano Ceddia M, Chowell Gerardo, Gonzalez Parra Paula A, Hickling Graham J, et al. Adaptive human behavior in epidemiological models. *Proceedings of the National Academy of Sciences*, 108(15):6306–6311, 2011. https://doi.org/10.1073/pnas.1011250108 PMID: 21444809
-- [16] Bichara Derdei and Iggidr Abderrahman. Multi-patch and multi-group epidemic models: a new framework. *Journal of Mathematical Biology*, 77(1):107–134, 2018. https://doi.org/10.1007/s00285-017- 1191-9 PMID: 29149377
+- [16] Bichara Derdei and Iggidr Abderrahman. Multi-patch and multi-group epidemic models: a new framework. *Journal of Mathematical Biology*, 77(1):107–134, 2018. https://doi.org/10.1007/s00285-017-1191-9 PMID: 29149377
 - [17] Gao Daozhou and Ruan Shigui. A multipatch malaria model with logistic growth populations. *SIAM Journal on Applied Mathematics*, 72(3):819–841, 2012. https://doi.org/10.1137/110850761 PMID: 23723531
 - [18] Ghosh Samiran, Ogueda-Oliva Alonso, Ghosh Aditi, Banerjee Malay, and Seshaiyer Padmanabhan. Understanding the implications of under-reporting, vaccine efficiency and social behavior on the postpandemic spread using physics informed neural networks: A case study of china. *Plos one*, 18(11): e0290368, 2023. https://doi.org/10.1371/journal.pone.0290368 PMID: 37972077
 - [19] Kerr Cliff C, Stuart Robyn M, Mistry Dina, Abeysuriya Romesh G, Rosenfeld Katherine, Hart Gregory R, et al. Covasim: an agent-based model of covid-19 dynamics and interventions. *PLOS Computational Biology*, 17(7):e1009149, 2021. https://doi.org/10.1371/journal.pcbi.1009149 PMID: 34310589
 - [20] Hoertel Nicolas, Blachier Martin, Blanco Carlos, Olfson Mark, Massetti Marc, Rico Marina Sa´nchez, et al. A stochastic agent-based model of the sars-cov-2 epidemic in france. *Nature medicine*, 26 (9):1417–1421, 2020. https://doi.org/10.1038/s41591-020-1001-6 PMID: 32665655
-- [21] Kuniya Toshikazu. Global stability analysis with a discretization approach for an age-structured multigroup sir epidemic model. *Nonlinear Analysis Real World Application*, 12(5):2640–2655, 2011. https:// doi.org/10.1016/j.nonrwa.2011.03.011
-- [22] Li Michael Y, Shuai Zhisheng, and Wang Chuncheng. Global stability of multi-group epidemic models with distributed delays. *Journal of Mathematical Analysis and Applications*, 361(1):38–47, 2010. https:// doi.org/10.1016/j.jmaa.2009.09.017
+- [21] Kuniya Toshikazu. Global stability analysis with a discretization approach for an age-structured multigroup sir epidemic model. *Nonlinear Analysis Real World Application*, 12(5):2640–2655, 2011. https://doi.org/10.1016/j.nonrwa.2011.03.011
+- [22] Li Michael Y, Shuai Zhisheng, and Wang Chuncheng. Global stability of multi-group epidemic models with distributed delays. *Journal of Mathematical Analysis and Applications*, 361(1):38–47, 2010. https://doi.org/10.1016/j.jmaa.2009.09.017
 - [23] Chang Lili, Gong Wei, Jin Zhen, and Sun Gui-Quan. Sparse optimal control of pattern formations for an sir reaction-diffusion epidemic model. *SIAM Journal on Applied Mathematics*, 82(5):1764–1790, 2022. https://doi.org/10.1137/22M1472127
-- [24] Banerjee Malay, Ghosh Samiran, Manfredi Piero, and d’Onofrio Alberto. Spatio-temporal chaos and clustering induced by nonlocal information and vaccine hesitancy in the sir epidemic model. *Chaos*, *Sol- itons & Fractals*, 170:113339, 2023. https://doi.org/10.1016/j.chaos.2023.113339
-- [25] Zhao Jiandong, Wang Lisha, and Han Zhixia. Stability analysis of two new sirs models with two viruses. *International Journal of Computer Mathematics*, 95(10):2026–2035, 2018. https://doi.org/10.1080/ 00207160.2017.1364369
-- [26] Zhang Ziyu, Mei Xuehui, Jiang Haijun, Luo Xupeng, and Xia Yang. Dynamical analysis of hyper-sir rumor spreading model. *Applied Mathematics and Computation*, 446:127887, 2023. https://doi.org/10. 1016/j.amc.2023.127887
+- [24] Banerjee Malay, Ghosh Samiran, Manfredi Piero, and d’Onofrio Alberto. Spatio-temporal chaos and clustering induced by nonlocal information and vaccine hesitancy in the sir epidemic model. *Chaos*, *Solitons & Fractals*, 170:113339, 2023. https://doi.org/10.1016/j.chaos.2023.113339
+- [25] Zhao Jiandong, Wang Lisha, and Han Zhixia. Stability analysis of two new sirs models with two viruses. *International Journal of Computer Mathematics*, 95(10):2026–2035, 2018. https://doi.org/10.1080/00207160.2017.1364369
+- [26] Zhang Ziyu, Mei Xuehui, Jiang Haijun, Luo Xupeng, and Xia Yang. Dynamical analysis of hyper-sir rumor spreading model. *Applied Mathematics and Computation*, 446:127887, 2023. https://doi.org/10.1016/j.amc.2023.127887
 - [27] Brauer Fred, Castillo-Chavez Carlos, and Feng Zhilan. *Mathematical models in epidemiology*, volume 32. Springer, 2019.
 - [28] Capasso Vincenzo. *Mathematical structures of epidemic systems*, volume 97. Springer Science \& Business Media, 2008.
 - [29] https://www.who.int/teams/immunization-vaccines-and-biologicals/diseases.
 - [30] Liu Y.et al. Dosing interval strategies for two-dose covid-19 vaccination in 13 middle-income countries of europe: Health impact modelling and benefit-risk analysis. *The Lancet Reg Health*, 17:100381, 2022. https://doi.org/10.1016/j.lanepe.2022.100381 PMID: 35434685
 - [31] Dogra P.et al. A modeling-based approach to optimize covid-19 vaccine dosing schedules for improved protection. *JCI Insight*, 8(13):e169860, 2023. https://doi.org/10.1172/jci.insight.169860 PMID: 37227783
-- [32] Menegale F.et al. Evaluation of waning of sars-cov-2 vaccine–induced immunity: A systematic review and meta-analysis. *JAMA Netw Open*, 6(5):e2310650, 2023. https://doi.org/10.1001/ jamanetworkopen.2023.10650 PMID: 37133863
-- [33] Ghosh Samiran, Volpert Vitaly, and Banerjee Malay. An epidemic model with time-distributed recovery and death rates. *Bulletin of Mathematical Biology*, 84(8):78, 2022. https://doi.org/10.1007/s11538-022- 01028-0 PMID: 35763126
+- [32] Menegale F.et al. Evaluation of waning of sars-cov-2 vaccine–induced immunity: A systematic review and meta-analysis. *JAMA Netw Open*, 6(5):e2310650, 2023. https://doi.org/10.1001/jamanetworkopen.2023.10650 PMID: 37133863
+- [33] Ghosh Samiran, Volpert Vitaly, and Banerjee Malay. An epidemic model with time-distributed recovery and death rates. *Bulletin of Mathematical Biology*, 84(8):78, 2022. https://doi.org/10.1007/s11538-022-01028-0 PMID: 35763126
 - [34] Ghosh Samiran, Volpert Vitaly, and Banerjee Malay. An age-dependent immuno-epidemiological model with distributed recovery and death rates. *Journal of Mathematical Biology*, 86(2):21, 2023. https://doi.org/10.1007/s00285-022-01855-8 PMID: 36625974
-- [35] Ghosh Samiran, Banerjee Malay, and Volpert Vitaly. Immuno-epidemiological model-based prediction of further covid-19 epidemic outbreaks due to immunity waning. *Mathematical Modelling of Natural Phe- nomena*, 17:9, 2022. https://doi.org/10.1051/mmnp/2022017
+- [35] Ghosh Samiran, Banerjee Malay, and Volpert Vitaly. Immuno-epidemiological model-based prediction of further covid-19 epidemic outbreaks due to immunity waning. *Mathematical Modelling of Natural Phenomena*, 17:9, 2022. https://doi.org/10.1051/mmnp/2022017
 - [36] https://in.mathworks.com/products/curvefitting.html.
 - [37] Ebrahim Fawzi, Tabal Salah, Lamami Yosra, Alhudiri Inas M, El Meshri Salah Edin, Al Dwigen Samira M, et al. Anti-sars-cov-2 igg antibodies after recovery from covid-19 or vaccination in libyan population: comparison of four vaccines. https://doi.org/10.1101/2022.02.18.22271130, 2022.
-- [38] Berec Ludek, Smid Martin, Pribylova Lenka, Majek Ondrej, Pavlik Tomas, Jarkovsky Jiri, et al. Real-life protection provided by vaccination, booster doses and previous infection against covid-19 infection, hospitalisation or death over time in the czech republic: a whole country retrospective view. https://doi. org/10.1101/2021.12.10.21267590, 2021.
-- [39] Chan Michael CW, Hui Kenrie PY, Ho John, Cheung Man-chun, Ng Ka-chun, Ching Rachel, et al. Sarscov-2 omicron variant replication in human respiratory tract ex vivo. https://doi.org/10.21203/rs.3.rs- 1189219/v1, 2021.
+- [38] Berec Ludek, Smid Martin, Pribylova Lenka, Majek Ondrej, Pavlik Tomas, Jarkovsky Jiri, et al. Real-life protection provided by vaccination, booster doses and previous infection against covid-19 infection, hospitalisation or death over time in the czech republic: a whole country retrospective view. https://doi.org/10.1101/2021.12.10.21267590, 2021.
+- [39] Chan Michael CW, Hui Kenrie PY, Ho John, Cheung Man-chun, Ng Ka-chun, Ching Rachel, et al. Sars-cov-2 omicron variant replication in human respiratory tract ex vivo. https://doi.org/10.21203/rs.3.rs-1189219/v1, 2021.
 - [40] Quilty Billy J, Pulliam Juliet RC, and Pearson Carl AB. Test to release from isolation after testing positive for sars-cov-2. *medRxiv*, pages 2022–01, 2022.
 - [41] Bailey Norman TJ. A statistical method of estimating the periods of incubation and infection of an infectious disease. *Nature*, 174:139–140, 1954. https://doi.org/10.1038/174139a0 PMID: 13185266
 - [42] Chowell Gerardo, Hyman James M, Bettencourt Luı´s MA, Castillo-Chavez Carlos, and Nishiura H. *Mathematical and statistical estimation approaches in epidemiology*. Springer, 2009.
-- [43] Lloyd Alun L. Realistic distributions of infectious periods in epidemic models: changing patterns of persistence and dynamics. *Theoretical population biology*, 60(1):59–71, 2001. https://doi.org/10.1006/ tpbi.2001.1525 PMID: 11589638
-- [44] https://www.who.int/teams/immunization-vaccines-and-biologicals/essential-programme-onimmunization/implementation/immunization-campaigns.
+- [43] Lloyd Alun L. Realistic distributions of infectious periods in epidemic models: changing patterns of persistence and dynamics. *Theoretical population biology*, 60(1):59–71, 2001. https://doi.org/10.1006/tpbi.2001.1525 PMID: 11589638
+- [44] https://www.who.int/teams/immunization-vaccines-and-biologicals/essential-programme-on-immunization/implementation/immunization-campaigns.
 - [45] https://measlesrubellapartnership.org/.

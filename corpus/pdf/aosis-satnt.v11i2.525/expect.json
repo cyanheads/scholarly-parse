@@ -1,0 +1,13 @@
+{
+  "why": "An Afrikaans article scanned with an OCR text layer that sets 89% of its body-size text in a bold face (#90). Read as a heading's mark, bold made a heading of every paragraph and caption line; read beside the text's own weight it marks nothing. Pins the prose as paragraphs and all seven TABEL captions as tables. The article's own headings (INLEIDING, PROSEDURE) are capitals at the body size, marked by nothing else, and still open the paragraphs under them.",
+  "title": "Die evaluering van vyftien doringlose turksvykultivars *(Opuntia ficus-indica* (L.) Mill.) vir varsvrugteproduksie in die Pretoriagebied",
+  "quality": "partial",
+  "abstractKinds": ["main"],
+  "sectionTitles": [],
+  "tables": 7,
+  "contains": [
+    "Volgens De Kock'\\* is daar 35 benoemde kultivars van die doringioseturksvytipes",
+    "**TABEL 1.** Gemiddelde vrugopbrengs (t.ha ') van 15 doringlose turksvykultivars oor drie seisoene op die UP-proefplaas"
+  ],
+  "notContains": ["### ", "## TABEL"]
+}

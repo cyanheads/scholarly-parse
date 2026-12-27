@@ -1,0 +1,24 @@
+{
+  "id": "aosis-satnt.v11i2.525",
+  "format": "pdf",
+  "title": "Die evaluering van vyftien doringlose turksvykultivars (Opuntia ficus-indica (L.) Mill.) vir varsvrugteproduksie in die Pretoriagebied",
+  "identifiers": {
+    "doi": "10.4102/satnt.v11i2.525"
+  },
+  "url": "https://journals.satnt.aosis.co.za/index.php/satnt/article/download/525/940",
+  "retrieved": "2026-12-27",
+  "license": {
+    "id": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "attribution": "Wessels AB, Holtzhausen LC. Die evaluering van vyftien doringlose turksvykultivars (Opuntia ficus-indica (L.) Mill.) vir varsvrugteproduksie in die Pretoriagebied. Suid-Afrikaanse Tydskrif vir Natuurwetenskap en Tegnologie. 1992;11(2):54-58. doi:10.4102/satnt.v11i2.525",
+  "features": [
+    "non-english",
+    "scanned",
+    "two-column",
+    "tables",
+    "many-tables",
+    "research-article"
+  ],
+  "notes": "A scan with an OCR text layer, which sets 89% of the text at the body size in a bold face and misreads letters throughout. Crossref lists only the first author and gives the title with escaped markup; the title page names both authors."
+}

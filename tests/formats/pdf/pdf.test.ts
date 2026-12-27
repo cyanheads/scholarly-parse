@@ -1039,6 +1039,59 @@ describe('parsePdf', () => {
     expect(toMarkdown(document)).not.toContain('Department of Physics');
   });
 
+  describe('at the foot of a first page set larger than most of the document', () => {
+    // Advanced Science: 9 pt text over the authors' addresses at the 8 pt of the methods.
+    const opening: TextSpec[] = [
+      { font: 'bold', size: 20, text: 'A Study of Addresses in Documents', x: 72, y: 750 },
+      { font: 'bold', size: 12, text: 'Introduction', x: 72, y: 700 },
+      ...paragraph(Array(8).fill('Prose of the introduction runs across the page here.'), {
+        leading: 14,
+        size: 9,
+        y: 675,
+      }),
+    ];
+    const methods: TextSpec[] = [
+      { font: 'bold', size: 10, text: 'Methods', x: 72, y: 720 },
+      ...paragraph(Array(50).fill('Methods are set small and run on across the page for long.'), {
+        size: 8,
+        y: 700,
+      }),
+    ];
+    const foot = async (lines: string[], size = 8) => {
+      const document = await parse(
+        buildPdf({
+          pages: [[...opening, ...paragraph(lines, { leading: 10, size, y: 120 })], methods],
+        }),
+      );
+      return texts(document.body.flatMap((section) => section.blocks)).join('\n');
+    };
+
+    it('leaves out the authors’ addresses, set as small as the document’s text', async () => {
+      const read = await foot([
+        'A. Reader, B. Writer',
+        'School of Physics',
+        'University of Somewhere, Country',
+        'E-mail: a.reader@example.org',
+      ]);
+      expect(read).toContain('Prose of the introduction');
+      expect(read).not.toMatch(/B\. Writer|School of Physics|example\.org/);
+      // Text that names no institution or address is the paper's.
+      expect(await foot(['A last remark on the trials', 'is set small under the text.'])).toContain(
+        'A last remark on the trials is set small under the text.',
+      );
+    });
+
+    it('leaves out a DOI on a line of its own under them, in the text’s size', async () => {
+      const read = await foot(['https://doi.org/10.1002/advs.202400001'], 9);
+      expect(read).toContain('Prose of the introduction');
+      expect(read).not.toContain('advs.202400001');
+      // A sentence that ends on one is text.
+      expect(await foot(['Data are at https://doi.org/10.1002/advs.202400001'], 9)).toContain(
+        'advs.202400001',
+      );
+    });
+  });
+
   it('writes no link, tag, or image from text split across a regular and a bold run', async () => {
     // `[click]` is 25 points wide and `<` 5.84 in 10 pt Helvetica: the bold run abuts each.
     const split = (x: number, y: number, size = 10): TextSpec[] => [
@@ -1119,6 +1172,136 @@ describe('parsePdf', () => {
     );
     expect(placeholder.metadata.title).toBeUndefined();
     expect(placeholder.diagnostics.warnings.map((warning) => warning.code)).toContain('no-title');
+  });
+
+  describe('text drawn outside its clip (#96)', () => {
+    /** The texts of the runs a page of clipped text is read as. */
+    const shown = async (page: TextSpec[]) => {
+      const loaded = await loadPdf(buildPdf({ pages: [page] }), DEFAULT_BUDGETS);
+      if (!('pages' in loaded)) throw new Error(loaded.message);
+      return loaded.pages[0]?.runs.map((run) => run.text);
+    };
+    const clip: TextSpec['clip'] = [100, 300, 300, 400];
+
+    it('is dropped, and text its clip shows whole or in part is kept', async () => {
+      expect(
+        await shown([
+          { clip, text: 'inside', x: 150, y: 350 },
+          { clip, text: 'runs into the left side', x: 40, y: 350 },
+          { clip, text: 'reaches up over the lower edge', x: 150, y: 295 },
+          { clip, text: 'left of it', x: 40, y: 380 },
+          { clip, text: 'below it', x: 150, y: 285 },
+          { clip, text: 'above it', x: 150, y: 405 },
+          { clip, text: 'far below it', x: 150, y: 100 },
+        ]),
+      ).toEqual(['inside', 'runs into the left side', 'reaches up over the lower edge']);
+    });
+
+    it('is kept in a font whose glyphs hang into the clip from an origin above it', async () => {
+      expect(
+        await shown([
+          { clip, font: 'hanging', text: 'Z', x: 150, y: 420 },
+          { clip, font: 'hanging', text: 'Q', x: 150, y: 440 },
+        ]),
+      ).toEqual(['Z']);
+    });
+
+    it('is kept in a font the page also sets unclipped', async () => {
+      expect(
+        await shown([
+          { text: 'on the page', x: 72, y: 600 },
+          { clip, text: 'far below it', x: 150, y: 100 },
+        ]),
+      ).toEqual(['on the page', 'far below it']);
+    });
+  });
+
+  describe('a page set sideways', () => {
+    const prose = (y: number) =>
+      paragraph(
+        [
+          'Body text of the section runs across the page in ordinary type here,',
+          'and it goes on for a second line of the same paragraph before it ends.',
+          'A third line closes the paragraph with a full stop at its end here.',
+        ],
+        { y },
+      );
+    const COLUMNS = [60, 260, 420, 640];
+    const ROWS = [
+      ['Site', 'First visit', 'Second visit', 'Total'],
+      ...Array.from({ length: 6 }, (_, i) => [`Clinic ${i + 1}`, `${i + 3}.5`, `${i + 4}.5`, '9']),
+    ];
+    /** A captioned table as it reads, on a page 792 pt wide and 612 pt tall. */
+    const table: TextSpec[] = [
+      { font: 'bold', text: 'Table 1.', x: 60, y: 540 },
+      { text: 'Visits to every clinic of the trial', x: 102, y: 540 },
+      ...ROWS.flatMap((row, i) =>
+        row.map(
+          (text, column): TextSpec => ({
+            font: i === 0 ? 'bold' : 'regular',
+            text,
+            x: COLUMNS[column] as number,
+            y: 522 - i * 14,
+          }),
+        ),
+      ),
+    ];
+    /** The table on a page 612 pt wide and 792 pt tall, turned to run up it or down it. */
+    const TURNED: Record<'down' | 'up', (spec: TextSpec) => TextSpec> = {
+      down: (spec) => ({ ...spec, turn: 270, x: spec.y, y: 792 - spec.x }),
+      up: (spec) => ({ ...spec, turn: 90, x: 612 - spec.y, y: spec.x }),
+    };
+    /** Three pages with their running headers, `page` the second. */
+    const paper = (page: TextSpec[], rotate?: 90) =>
+      buildPdf({
+        pages: [
+          [
+            ...furniture(1),
+            { font: 'bold', size: 20, text: 'A study of sideways tables', x: 72, y: 700 },
+            { font: 'bold', size: 12, text: '1 Introduction', x: 72, y: 660 },
+            ...prose(645),
+          ],
+          [...furniture(2), ...page],
+          [
+            ...furniture(3),
+            { font: 'bold', size: 12, text: '2 Methods', x: 72, y: 700 },
+            ...prose(685),
+          ],
+        ],
+        ...(rotate && { rotate }),
+      });
+
+    for (const way of ['up', 'down'] as const)
+      it(`reads a table that runs ${way} the page, without the upright running header`, async () => {
+        const document = await parse(paper(table.map(TURNED[way])));
+        const read = document.body.flatMap((s) => s.blocks).find((block) => block.type === 'table');
+        expect(read).toMatchObject({ caption: 'Visits to every clinic of the trial', rows: ROWS });
+        expect(outline(document.body)).toEqual(['1 Introduction', '2 Methods']);
+        expect(toMarkdown(document)).not.toContain('Journal of Tests');
+      });
+
+    it('reads it the same when the file asks viewers to rotate its pages', async () => {
+      const document = await parse(paper(table.map(TURNED.up), 90));
+      const read = document.body.flatMap((s) => s.blocks).find((block) => block.type === 'table');
+      expect(read).toMatchObject({ rows: ROWS });
+    });
+
+    it('drops a stamp and a chart’s axis titles from an upright page that holds little else', async () => {
+      const stamp = 'arXiv:2101.00001v1 [cs.CL] 1 Jan 2021';
+      const axis = 'Mean concentration measured in the plasma of each group';
+      const document = await parse(
+        paper([
+          { size: 20, text: stamp, turn: 90, x: 32, y: 240 },
+          ...[120, 380].map((x): TextSpec => ({ size: 8, text: axis, turn: 90, x, y: 420 })),
+          { size: 8, text: '0 1 2 3', x: 160, y: 400 },
+          { text: 'Figure 1. Concentrations by group.', x: 72, y: 340 },
+        ]),
+      );
+      const markdown = toMarkdown(document);
+      expect(markdown).toContain('**Figure 1.** Concentrations by group.');
+      expect(markdown).not.toContain('arXiv');
+      expect(markdown).not.toContain('Mean concentration');
+    });
   });
 
   it('reports what it cannot read', async () => {

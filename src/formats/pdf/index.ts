@@ -3,4 +3,5 @@
  * `unpdf` peer.
  * @module src/formats/pdf
  */
+export { pdfImageLoader } from './image-loader.js';
 export { type PdfOptions, parsePdf } from './parse.js';

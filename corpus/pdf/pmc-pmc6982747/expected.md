@@ -24,11 +24,7 @@ Generally, in capsule endoscopes, the antenna and camera have to be located on o
 
 The proposed antenna has a coupling section, in which the two transmission lines are closest to each other; it is used to control the length of the transmission line and, consequently, the center frequency of the antenna. In the coupling section, the feed signals transmitted through each line are coupled with one another. The signal coupling could affect the return loss of the antenna, so it is necessary to confirm a constant return loss, irrespective of the coupling area. Figure 2 shows the simulation results for the return losses for various coupling angles used to control the coupling area. CST Microwave studio software was used to simulate the return losses. In the simulation, Teflon layers with a dielectric constant of 2.17 were used as the antenna substrates. As can be seen from Figure 2, the center frequency decreases gradually as the coupling angle decreases. This is because decreasing the angle increases the length of transmission, and, consequently, decreases the resonant frequency of the antenna. The bandwidth, however, remains almost the same, irrespective of the coupling angle; hence, the coupling angle can control the center frequency of the antenna effectively without affecting the bandwidth. (a)
 
-(a)
-
 (b)
-
-**Figure 1.** (a) Structure of the proposed antenna and ((b) b) antenna placement within the endoscope
 
 **Figure 1.** (a) Structure of the proposed antenna and (b) antenna placement within the endoscope capsule.
 
@@ -60,10 +56,8 @@ The measurement equipment used for the gain measurement did not support antenna 
 
 **Table 1.** Comparison of the antenna performance.
 
-|  |  | Size | Freq. | BW | Max.Gain |
+| Antenna | Type | Size (mm) | Freq. (GHz) | BW (MHz) | Max.Gain (dBi) |
 | --- | --- | --- | --- | --- | --- |
-| Antenna | Type |  |  |  |  |
-|  |  | (mm) | (GHz) | (MHz) | (dBi) |
 | [2] | Conformal | 15.2 × 15 | 0.4 | 541 | −17 |
 | [4] | Conformal | 14 × 30 | 2.4 | 4300 | −22.1 |
 | [6] | Conformal | 12.3 × 30 | 1.4 | 300 | −26 |
@@ -94,5 +88,5 @@ The authors declare no conflict of interest.
 - [4] Bao, Z.; Guo, Y.; Mittra, R. An ultrawideband conformal capsule antenna with stable impedance matching. *IEEE Trans. Antennas Propag.* 2017, *65*, 5086–5094. [CrossRef]
 - [5] Kwak, S.I.; Chang, K.; Yoon, Y.J. Small spiral antenna for wideband capsule endoscope system. *Electron. Lett.* 2006, *42*, 1328–1329. [CrossRef]
 - [6] Izdebski, P.M.; Rajagopalan, H.; Rahmat-Samii, Y. Conformal ingestible capsule antenna: A novel chandelier meandered design. *IEEE Trans. Antennas Propag.* 2009, *57*, 900–909. [CrossRef]
-- [7] Medtronic Pillcam Colon 2 System. Available online: http://www.medtronic.com/covidien/en-us/products/ capsule-endoscopy/pillcam-colon-2-system.html (accessed on 1 October 2018).
+- [7] Medtronic Pillcam Colon 2 System. Available online: http://www.medtronic.com/covidien/en-us/products/capsule-endoscopy/pillcam-colon-2-system.html (accessed on 1 October 2018).
 - [8] Dielectric Constants of Body Tissues. Available online: http://niremf.ifac.cnr.it/tissprop (accessed on 1 December 2019). © 2019 by the authors. Licensee MDPI, Basel, Switzerland. This article is an open access article distributed under the terms and conditions of the Creative Commons Attribution (CC BY) license (http://creativecommons.org/licenses/by/4.0/).

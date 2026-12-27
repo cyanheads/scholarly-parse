@@ -9,13 +9,23 @@
  * @module src/formats/pdf/layout
  */
 import { append, largest } from '../../model/extremes.js';
+import { groupBy, quantile } from '../../model/lists.js';
+import { boldBesideText, dominantSize, half, linesSize, sized, textSize } from './body-type.js';
+import { markCaptions } from './captions.js';
+import { cellsOf, cellText, insideBoldWord, left, rightOf } from './cells.js';
 import { FLOAT_LABEL, TABLE_LABEL } from './float-labels.js';
+import { settleLargeGlyphs } from './large-glyphs.js';
 import { respaced } from './letter-spacing.js';
+import { type PrintedWords, printedWords } from './line-breaks.js';
 import type { Page, Run } from './load.js';
+import { type Gutter, gutterAt, gutters, inPageMargin, marginColumn } from './page-columns.js';
 
 /** A line of text in one column: one cell for prose, several for a table row. */
 export interface Line {
+  /** Set in bold beside a text that is not ({@link boldBesideText}), as each run's own `bold` says too. */
   bold: boolean;
+  /** Opens a float's caption, or goes on with one (`markCaptions`). */
+  caption?: 'start' | 'text';
   /** Cell texts left to right, as runs; a prose line has one. */
   cells: Run[][];
   /**
@@ -33,8 +43,22 @@ export interface Line {
   y: number;
 }
 
+/** The DOI PLOS gives each figure and table, printed on a line of its own under it: `….g001`, `….t002`. */
+const FLOAT_DOI = /^https?:\/\/doi\.org\/10\.\S+\.[gt]\d{3}$/;
+
+/**
+ * A line saying only that a table or figure goes on over a page: `Table 1 continued on next
+ * page`, `(Continued from previous page)`, `Continued`. One naming its float and no page
+ * (`Table 1 (continued)`) stays: it opens the part under it.
+ */
+const CONTINUED_NOTICE =
+  /^\(?(?:(?:(?:Table|Figure|Fig\.?) \S+ )?continue[sd] (?:on|from) (?:the )?(?:next|previous) page|continued)\)?\.?$/i;
+
 /** The column index of a first page's margin column: a sidebar beside the abstract. */
 const MARGIN_COLUMN = -2;
+
+/** How far, in points, a margin column's superscripts and subscripts can sit off its first and last baselines. */
+const SHIFT = 4;
 
 export interface Layout {
   /** The size most of the text is set in. */
@@ -42,36 +66,11 @@ export interface Layout {
   /** The usual distance between consecutive baselines of body text. */
   lineGap: number;
   lines: Line[];
+  /** The words the lines print, which tell a word broken at a hyphen from a compound. */
+  printed: PrintedWords;
 }
 
-/** Round to half a point, the precision font sizes are compared at. */
-function half(size: number): number {
-  return Math.round(size * 2) / 2;
-}
-
-/**
- * Whether a run is set in the size it reports. pdf.js gives a run the size and position of
- * its first glyph, so a run of 15 or more characters advancing under 0.27 em a character
- * (9 pt text after a raised `®`, reported at the `®`'s 16 pt, advances 0.23) was set
- * smaller than it says. Every other run that long in the corpus's PDFs advances 0.33 em a
- * character or more, and a condensed bold heading can advance 0.28.
- */
-function sized(run: Run): boolean {
-  const holds = (chars: number) => chars < 15 || run.width >= 0.27 * run.size * chars;
-  // A string has no more characters than UTF-16 units: count them only when the units fail.
-  return holds(run.text.length) || holds([...run.text].length);
-}
-
-/** The size carrying the most characters, among the runs set in the size they report when any is. */
-function dominantSize(all: Run[]): number {
-  const runs = all.some(sized) ? all.filter(sized) : all;
-  const weight = new Map<number, number>();
-  for (const run of runs)
-    weight.set(half(run.size), (weight.get(half(run.size)) ?? 0) + run.text.length);
-  return [...weight].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10;
-}
-
-/** Runs sharing a baseline, which the largest of them set in the size it reports sets. */
+/** Runs sharing a baseline, which `base` sets: the largest of them set in the size it reports. */
 interface Row {
   base: Run;
   runs: Run[];
@@ -182,7 +181,7 @@ function rows(runs: Run[]): Row[] {
 }
 
 /**
- * Rows of a page with a column boundary at `split`: assembled on each side of it apart, by
+ * Rows of a page with a column boundary: assembled on each side of it apart, by
  * each run's left edge, then a row rejoined with the one on the other side whose base
  * shares its baseline (within a fifth of the smaller size), so a line spanning the
  * boundary stays whole. A run off a row's baseline never joins it across the boundary:
@@ -190,16 +189,14 @@ function rows(runs: Run[]): Row[] {
  * with the other column's row. A row holding a run that crosses the boundary spans it and
  * keeps its rows across the page, so a superscript ending it past the boundary stays on it.
  */
-function sideRows(runs: Run[], split: number): Row[] {
+function sideRows(runs: Run[], gutter: Gutter): Row[] {
+  const isLeft = (run: Run) => run.x < gutterAt(gutter, run.y) - 2;
   const spanning = rows(runs).filter((row) =>
-    row.runs.some((run) => run.x < split - 2 && run.x + run.width > split + 2),
+    row.runs.some((run) => isLeft(run) && run.x + run.width > gutterAt(gutter, run.y) + 2),
   );
   const taken = new Set(spanning.flatMap((row) => row.runs));
   const rest = runs.filter((run) => !taken.has(run));
-  const sides = [
-    rows(rest.filter((run) => run.x < split - 2)),
-    rows(rest.filter((run) => run.x >= split - 2)),
-  ];
+  const sides = [rows(rest.filter(isLeft)), rows(rest.filter((run) => !isLeft(run)))];
   const tagged = [
     ...sides.flatMap((side, index) => side.map((row) => ({ row, side: index }))),
     ...spanning.map((row) => ({ row, side: -1 })),
@@ -227,130 +224,6 @@ function sideRows(runs: Run[], split: number): Row[] {
   return result;
 }
 
-/** A row split into cells wherever the gap between runs is wider than a word space can be. */
-function cellsOf(row: Run[]): Run[][] {
-  const cells: Run[][] = [];
-  let current: Run[] = [];
-  let right = Number.NEGATIVE_INFINITY;
-  for (const run of row) {
-    // Measured in the smaller of the two sizes: a small label beside a headline is its own cell.
-    const size = Math.min(run.size, current.at(-1)?.size ?? run.size);
-    if (current.length > 0 && run.x - right > Math.max(1.2 * size, 6)) {
-      cells.push(current);
-      current = [];
-    }
-    current.push(run);
-    right = Math.max(right, run.x + run.width);
-  }
-  if (current.length > 0) cells.push(current);
-  return cells;
-}
-
-function left(cell: Run[]): number {
-  return cell[0]?.x ?? 0;
-}
-
-function rightOf(cell: Run[]): number {
-  return largest(cell.map((run) => run.x + run.width));
-}
-
-/**
- * How many cells fill a column on each side of `x`: at least a sixth of the page wide and
- * ending (or starting) close to it. Table cells and equation numbers are too narrow to
- * count, so a single-column page with a table or displayed math shows no gutter.
- */
-function columnCells(cells: Run[][], x: number, width: number): number {
-  let before = 0;
-  let after = 0;
-  for (const cell of cells) {
-    const [start, end] = [left(cell), rightOf(cell)];
-    if (end - start < width / 6) continue;
-    if (end <= x && end >= x - width * 0.12) before++;
-    else if (start >= x && start <= x + width * 0.12) after++;
-  }
-  return Math.min(before, after);
-}
-
-/**
- * The x of a page's column gutter, or undefined for a single-column page: the middle of
- * the widest clear band that column lines end before and start after. Lines crossing it
- * are full-width lines between the column blocks.
- */
-function gutter(cells: Run[][], width: number, minimum: number): number | undefined {
-  let best = { count: 0, from: 0, to: 0 };
-  for (let x = Math.round(width * 0.3); x <= width * 0.7; x += 2) {
-    const count = columnCells(cells, x, width);
-    if (count > best.count) best = { count, from: x, to: x };
-    else if (count === best.count && best.to === x - 2) best.to = x;
-  }
-  return best.count >= minimum ? (best.from + best.to) / 2 : undefined;
-}
-
-/** Whether `y` lies in a page's top or bottom 8%, where running headers and footers sit. */
-function inPageMargin(y: number, height: number): boolean {
-  return y > height * 0.92 || y < height * 0.08;
-}
-
-/** How many of the ascending `values` lead with `holds` true, by bisection: it holds for a prefix of them. */
-function leading(values: number[], holds: (value: number) => boolean): number {
-  let low = 0;
-  let high = values.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (holds(values[middle] ?? 0)) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
-
-/**
- * The x of a first page's margin column edge, or undefined: a publisher sidebar of editors
- * and dates set beside the abstract, which the gutter search, needing prose-wide cells on
- * both sides, never finds. The edge lies between a tenth and 36% of the page width; five
- * or more cells set at least 1 pt below the body size end before it, five or more
- * prose-wide cells (a sixth of the page) start within 3% of the page width after it, and
- * no cell crosses it. Cells in the page's top and bottom 8% are left out, so a running
- * footer may span it. Candidate edges sit just before where prose-wide cells start, and
- * each is settled by bisection over cell edges sorted once.
- */
-function marginEdge(rowCells: Run[][][], page: Page, bodySize: number): number | undefined {
-  const cells = rowCells
-    .flat()
-    .filter((cell) => !inPageMargin(cell[0]?.y ?? 0, page.height))
-    .map((cell) => ({
-      left: left(cell),
-      right: rightOf(cell),
-      small: dominantSize(cell) <= bodySize - 1,
-    }));
-  const byLeft = cells.toSorted((a, b) => a.left - b.left);
-  const lefts = byLeft.map((cell) => cell.left);
-  // The furthest right end among the leftmost cells, for each count of them.
-  const reach: number[] = [];
-  for (const cell of byLeft)
-    reach.push(Math.max(reach.at(-1) ?? Number.NEGATIVE_INFINITY, cell.right));
-  const smallRights = cells
-    .filter((cell) => cell.small)
-    .map((cell) => cell.right)
-    .sort((a, b) => a - b);
-  const wideLefts = cells
-    .filter((cell) => cell.right - cell.left >= page.width / 6)
-    .map((cell) => cell.left)
-    .sort((a, b) => a - b);
-  const near = page.width * 0.03;
-  const candidates = new Set(wideLefts.flatMap((x) => [Math.floor(x) - 1, Math.ceil(x - near)]));
-  let best: { count: number; x: number } | undefined;
-  for (const x of candidates) {
-    if (x < page.width * 0.1 || x > page.width * 0.36) continue;
-    const before = leading(lefts, (value) => value < x - 1);
-    if (before > 0 && (reach[before - 1] ?? 0) > x + 1) continue;
-    const margin = leading(smallRights, (value) => value <= x);
-    const main =
-      leading(wideLefts, (value) => value <= x + near) - leading(wideLefts, (value) => value < x);
-    if (margin >= 5 && main >= 5 && main > (best?.count ?? 0)) best = { count: main, x };
-  }
-  return best?.x;
-}
-
 /**
  * A first page's margin column split off before its gutter is sought: the margin's lines,
  * read ahead of the page's others so they fall before the title, and the page without
@@ -361,66 +234,18 @@ function splitMargin(
   cells: Run[][][],
   bodySize: number,
 ): { lines: Line[]; page: Page } | undefined {
-  const edge = marginEdge(cells, page, bodySize);
-  if (edge === undefined) return undefined;
-  const inColumn = (run: Run) => run.x + run.width <= edge && !inPageMargin(run.y, page.height);
+  const margin = marginColumn(cells, page, bodySize);
+  if (!margin) return;
+  const inColumn = (run: Run) =>
+    run.x + run.width <= margin.x + 1 &&
+    run.y <= margin.top + SHIFT &&
+    run.y >= margin.bottom - SHIFT;
   return {
     lines: rows(page.runs.filter(inColumn)).map((row) =>
       makeLine(cellsOf(row.runs), page.number, MARGIN_COLUMN),
     ),
     page: { ...page, runs: page.runs.filter((run) => !inColumn(run)) },
   };
-}
-
-/** Plain text of a cell's runs, spaced where the runs are apart. */
-export function cellText(cell: Run[]): string {
-  let text = '';
-  let right: number | undefined;
-  for (const run of cell) {
-    if (
-      right !== undefined &&
-      run.x - right > 0.12 * run.size &&
-      !/\s$/.test(text) &&
-      !/^\s/.test(run.text)
-    )
-      text += ' ';
-    text += run.text;
-    right = run.x + run.width;
-  }
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-/** Whether `right` follows `left` with no word space between them: under 0.12 em apart, no whitespace at the join. */
-export function abuts(left: Run, right: Run): boolean {
-  return (
-    right.x - (left.x + left.width) <= 0.12 * right.size &&
-    !/\s$/.test(left.text) &&
-    !/^\s/.test(right.text)
-  );
-}
-
-/**
- * Whether the regular run at `index` sits inside a bold word: bold runs abut it on both
- * sides (`Con` · `fl` · `ict`), as pdf.js reports a ligature or an apostrophe drawn from
- * another, regular font. A curly quotation mark drawn so belongs to the bold word it
- * quotes when it abuts it (an opening mark the word after it, a closing one the word
- * before) and the run on its other side is bold or there is none: `a` · `“` · `Beacon` ·
- * `”` · `to`.
- */
-export function insideBoldWord(runs: Run[], index: number): boolean {
-  const [before, run, after] = [runs[index - 1], runs[index], runs[index + 1]];
-  if (run === undefined) return false;
-  if (/^[“‘]$/u.test(run.text))
-    return after?.bold === true && abuts(run, after) && (before === undefined || before.bold);
-  if (/^[”’]$/u.test(run.text))
-    return before?.bold === true && abuts(before, run) && (after === undefined || after.bold);
-  return (
-    /^\S+$/.test(run.text) &&
-    before?.bold === true &&
-    after?.bold === true &&
-    abuts(before, run) &&
-    abuts(run, after)
-  );
 }
 
 /**
@@ -478,45 +303,17 @@ function makeLine(lineCells: Run[][], page: number, column: number): Line {
 }
 
 /** Rows, each split into cells. */
-function rowCells(rowList: Row[]): Run[][][] {
+function splitRows(rowList: Row[]): Run[][][] {
   return rowList.map((row) => cellsOf(row.runs));
 }
 
-/** Cells of text no larger than the body: a sidebar set smaller than the body is still a column. */
-function textCells(rowCells: Run[][][], bodySize: number): Run[][] {
-  return rowCells
-    .flat()
-    .filter((cell) => dominantSize(cell) <= bodySize + 0.6 && cellText(cell).length >= 4);
-}
-
-/**
- * Each page's gutter. A page with too few column lines to show its own (a first page
- * that is mostly title and abstract) takes the gutter most other pages share, when it has
- * column lines on both sides of it.
- */
-function gutters(pages: Page[], cells: Run[][][][], bodySize: number): (number | undefined)[] {
-  const own = pages.map((page, i) => gutter(textCells(cells[i] ?? [], bodySize), page.width, 5));
-  const votes = new Map<number, number>();
-  for (const x of own)
-    if (x !== undefined) votes.set(Math.round(x / 8), (votes.get(Math.round(x / 8)) ?? 0) + 1);
-  const [bucket, count = 0] = [...votes].sort((a, b) => b[1] - a[1])[0] ?? [];
-  if (bucket === undefined || count < Math.max(2, pages.length * 0.3)) return own;
-  const shared = own.filter((x): x is number => x !== undefined && Math.round(x / 8) === bucket);
-  const typical = shared.reduce((sum, x) => sum + x, 0) / shared.length;
-  return own.map((x, i) => {
-    const page = pages[i];
-    if (x !== undefined || !page) return x;
-    return columnCells(textCells(cells[i] ?? [], bodySize), typical, page.width) >= 2
-      ? typical
-      : undefined;
-  });
-}
-
-/** The size carrying the most characters across `lines`. */
-export function linesSize(lines: Line[]): number {
-  const weight = new Map<number, number>();
-  for (const line of lines) weight.set(line.size, (weight.get(line.size) ?? 0) + line.text.length);
-  return [...weight].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+/** The size of each page's text, for the pages most of which is set larger than the body: a supplement, an opening page. */
+export function pageTextSizes(lines: Line[], bodySize: number): Map<number, number> {
+  return new Map(
+    [...groupBy(lines, (line) => line.page)]
+      .map(([page, own]): [number, number] => [page, linesSize(own)])
+      .filter(([, size]) => size > bodySize),
+  );
 }
 
 /**
@@ -556,31 +353,67 @@ function bandBreaks(leftLines: Line[], rightLines: Line[]): number[] {
 
 /**
  * The rows of tables set across a two-column page, by index: after a table caption with
- * nothing beside it, every row of small type down to the first of body-size text, caption
- * included, when one of those rows has cells on both sides of the gutter. Such a table's
- * cells need not cross the gutter, so its rows would otherwise split there. A table in one
- * column, and one captioned below its rows, is not one.
+ * nothing beside it, in the left column or running past the gutter, every row of small type
+ * (or of short cells, as a header is) down to the first of body-size text, of small text set
+ * in columns, or with another table's label right of the gutter, caption included, when one
+ * of those rows has cells on both sides of the gutter, or several with one running past it.
+ * Such a table's cells need not cross the gutter, so its rows would otherwise split there,
+ * and its caption be read in the left column. A table in one column, one captioned below its
+ * rows, and two captioned side by side are not.
  */
 function tablesAcross(
-  page: Page,
   rowCells: Run[][][],
-  split: number,
+  gutter: Gutter,
+  pageWidth: number,
   bodySize: number,
 ): Set<number> {
   const across = new Set<number>();
-  const small = (cells: Run[][]) => dominantSize(cells.flat()) < bodySize - 0.3;
-  const bothSides = (cells: Run[][]) =>
-    cells.some((cell) => left(cell) < split - 2) && cells.some((cell) => left(cell) >= split - 2);
+  // A table's header can be set as large as the text: a row of cells none of which is a line of a column.
+  const inTable = (cells: Run[][]) =>
+    dominantSize(cells.flat()) < bodySize - 0.3 ||
+    (cells.length >= 2 && cells.every((cell) => rightOf(cell) - left(cell) < pageWidth / 4));
+  const topOf = (cells: Run[][]) => cells[0]?.[0]?.y ?? 0;
+  const splitAt = (cells: Run[][]) => gutterAt(gutter, topOf(cells));
+  const isLeft = (cells: Run[][]) => (cell: Run[]) => left(cell) < splitAt(cells) - 2;
+  const bothSides = (cells: Run[][]) => cells.some(isLeft(cells)) && !cells.every(isLeft(cells));
+  // Set a line lower, a second table's label shares a row with the end of the first one's caption.
+  const captionBeside = (cells: Run[][]) =>
+    cells.some((cell) => !isLeft(cells)(cell) && TABLE_LABEL.test(cellText(cell)));
+  const runsPast = (cells: Run[][]) =>
+    cells.length > 1 &&
+    cells.some((cell) => isLeft(cells)(cell) && rightOf(cell) > splitAt(cells) + 0.03 * pageWidth);
+  /**
+   * Whether row `at` starts text set in two columns: far under the row before it, or filling
+   * both, as a row beside it that starts at the same two places does. One such row alone is
+   * a table's, its cells wrapped and two of them a word space apart.
+   */
+  const inColumns = (at: number) => {
+    const [above, cells] = [rowCells[at - 1] as Run[][], rowCells[at] as Run[][]];
+    const startsAlike = (other: Run[][] | undefined) =>
+      other?.length === 2 &&
+      other.every((cell, k) => Math.abs(left(cell) - left(cells[k] as Run[])) <= 2);
+    return (
+      topOf(above) - topOf(cells) > 4 * dominantSize(above.flat()) ||
+      (cells.length === 2 &&
+        bothSides(cells) &&
+        cells.every((cell) => rightOf(cell) - left(cell) >= 0.36 * pageWidth) &&
+        (startsAlike(above) || startsAlike(rowCells[at + 1])))
+    );
+  };
   for (let i = 0; i < rowCells.length; i++) {
     const caption = rowCells[i] as Run[][];
-    if (
-      !TABLE_LABEL.test(caption.map(cellText).join(' ')) ||
-      !caption.every((cell) => rightOf(cell) <= split + page.width * 0.03)
-    )
+    if (!TABLE_LABEL.test(caption.map(cellText).join(' ')) || !caption.every(isLeft(caption)))
       continue;
     let end = i + 1;
-    while (end < rowCells.length && small(rowCells[end] as Run[][])) end++;
-    if (rowCells.slice(i + 1, end).some(bothSides)) for (let k = i; k < end; k++) across.add(k);
+    while (
+      end < rowCells.length &&
+      inTable(rowCells[end] as Run[][]) &&
+      !inColumns(end) &&
+      !captionBeside(rowCells[end] as Run[][])
+    )
+      end++;
+    if (rowCells.slice(i + 1, end).some((cells) => bothSides(cells) || runsPast(cells)))
+      for (let k = i; k < end; k++) across.add(k);
     // A caption among these rows starts no band of its own: its rows are a part of these.
     i = end - 1;
   }
@@ -591,14 +424,12 @@ function tablesAcross(
 function pageLines(
   page: Page,
   rowCells: Run[][][],
-  split: number | undefined,
+  gutter: Gutter | undefined,
   bodySize: number,
 ): Line[] {
-  if (split === undefined) {
-    return rowCells.map((cells) => makeLine(cells, page.number, 0));
-  }
+  if (!gutter) return rowCells.map((cells) => makeLine(cells, page.number, 0));
   // Two columns: a band of column text ends at each line that spans the gutter.
-  const across = tablesAcross(page, rowCells, split, bodySize);
+  const across = tablesAcross(rowCells, gutter, page.width, bodySize);
   const lines: Line[] = [];
   let leftBand: Line[] = [];
   let rightBand: Line[] = [];
@@ -616,12 +447,16 @@ function pageLines(
   for (const [at, cells] of rowCells.entries()) {
     // A left-column heading or line may overhang the gutter a little; a table row's cell may not,
     // or a full-width table would split into two columns.
+    const split = gutterAt(gutter, cells[0]?.[0]?.y ?? 0);
     const overhang = cells.length === 1 ? page.width * 0.03 : 2;
     const rightCells = cells.filter((cell) => left(cell) >= split - 2);
     const leftCells = cells.filter(
       (cell) => left(cell) < split - 2 && rightOf(cell) <= split + overhang,
     );
     if (across.has(at) || leftCells.length + rightCells.length < cells.length) {
+      // Lines over it with nothing right of the gutter are no column: the short last line of
+      // full-width text, a heading between two such paragraphs.
+      if (rightBand.length === 0) for (const line of leftBand) line.column = -1;
       flush();
       lines.push(makeLine(cells, page.number, -1));
       continue;
@@ -639,14 +474,43 @@ function shape(text: string): string {
 }
 
 /**
+ * The runs of page numbers set level with a page's first or last line of text, which would
+ * read as a cell of that line: a bare number opening or closing a row in the page margin,
+ * running on with the pages on 30% of them (at least three, since two numbers can be a
+ * page apart by chance).
+ */
+function pageNumberRuns(pages: Page[], cells: Run[][][][]): Set<Run> {
+  // By how far the number is from the page's place in the document.
+  const byOffset = new Map<number, { pages: Set<number>; runs: Run[] }>();
+  for (const [i, page] of pages.entries()) {
+    for (const row of cells[i] ?? []) {
+      if (!inPageMargin(row[0]?.[0]?.y ?? 0, page.height)) continue;
+      for (const cell of new Set([row[0] ?? [], row.at(-1) ?? []])) {
+        const text = cellText(cell);
+        if (!/^\d{1,5}$/.test(text)) continue;
+        const offset = Number(text) - page.number;
+        const found = byOffset.get(offset) ?? { pages: new Set(), runs: [] };
+        found.pages.add(page.number);
+        append(found.runs, cell);
+        byOffset.set(offset, found);
+      }
+    }
+  }
+  const least = Math.max(3, Math.ceil(pages.length * 0.3));
+  return new Set(
+    [...byOffset.values()].flatMap((found) => (found.pages.size >= least ? found.runs : [])),
+  );
+}
+
+/**
  * Lines that are page furniture: a running header or footer (a margin line each of whose
  * cells is a page number or the same text in a page's top or bottom margin on several
- * pages), a page number, and text outside the frame the body text occupies (a publisher
- * sidebar, line numbers, a margin logo). Repetition needs two pages read: on one, only a
- * page number in the margin is dropped.
+ * pages), a page number, a notice that a float goes on over a page, and text outside the
+ * frame the body text occupies (a publisher sidebar, line numbers, a margin logo).
+ * Repetition needs two pages read: on one, only a page number in the margin is dropped.
  */
 function furniture(lines: Line[], pages: Page[], bodySize: number): Set<Line> {
-  const drop = new Set<Line>();
+  const drop = new Set(lines.filter((line) => CONTINUED_NOTICE.test(line.text)));
   const heights = new Map(pages.map((page) => [page.number, page.height]));
   const inMargin = (line: Line) => inPageMargin(line.y, heights.get(line.page) ?? 792);
   // Compared cell by cell: a centred page number joins whichever half of a footer its
@@ -674,60 +538,98 @@ function furniture(lines: Line[], pages: Page[], bodySize: number): Set<Line> {
       drop.add(line);
   }
 
-  // The body frame: where lines of body text start and end, ignoring the widest outliers.
-  const body = lines.filter(
-    (line) => Math.abs(line.size - bodySize) <= 0.6 && line.text.length > 30 && !drop.has(line),
+  // A frame holds for pages of one size: a landscape page shares no x with a portrait one.
+  const sizes = new Map(
+    pages.map((page) => [page.number, `${Math.round(page.width)}x${Math.round(page.height)}`]),
   );
-  if (body.length >= 10) {
-    const starts = body.map((line) => line.x).sort((a, b) => a - b);
-    const ends = body.map((line) => line.right).sort((a, b) => a - b);
-    const frameLeft = starts[Math.floor(starts.length * 0.03)] ?? 0;
-    const frameRight = ends[Math.ceil(ends.length * 0.97) - 1] ?? Number.POSITIVE_INFINITY;
-    for (const line of lines) {
-      // A float's caption may start in the margin a figure or table spans into.
-      if ((line.right < frameLeft - 4 || line.x > frameRight + 4) && !FLOAT_LABEL.test(line.text))
-        drop.add(line);
-    }
-  }
+  const kept = lines.filter((line) => !drop.has(line));
+  for (const group of groupBy(kept, (line) => sizes.get(line.page)).values())
+    for (const line of outsideFrame(group, bodySize)) drop.add(line);
   return drop;
+}
+
+/**
+ * The lines set outside the frame the body text of same-sized pages occupies: from where
+ * its lines start to where they end, ignoring the widest outliers. A float's caption may
+ * start in the margin a figure or table spans into, and so may a line of any block that
+ * reaches into the frame from there ({@link alignedWith}): a row label or a wrapped cell of
+ * a full-width table, a caption's last line, the heading over a full-width reference list.
+ * So may one between two rows of a table, as a label centred on them is.
+ */
+function outsideFrame(all: Line[], bodySize: number): Line[] {
+  const body = all.filter((line) => Math.abs(line.size - bodySize) <= 0.6 && line.text.length > 30);
+  if (body.length < 10) return [];
+  const starts = body.map((line) => line.x).sort((a, b) => a - b);
+  const ends = body.map((line) => line.right).sort((a, b) => a - b);
+  const frameLeft = starts[Math.floor(starts.length * 0.03)] ?? 0;
+  const frameRight = ends[Math.ceil(ends.length * 0.97) - 1] ?? Number.POSITIVE_INFINITY;
+  const outside = (line: Line) => line.right < frameLeft - 4 || line.x > frameRight + 4;
+  const isFloatDoi = (line: Line) => outside(line) && FLOAT_DOI.test(line.text);
+  const found = all.filter(isFloatDoi);
+  const lines = all.filter((line) => !isFloatDoi(line));
+  for (let start = 0; start < lines.length; start++) {
+    if (!outside(lines[start] as Line)) continue;
+    // Lines outside it that follow one another go together: a wrapped cell can run to several.
+    let end = start;
+    while (
+      end + 1 < lines.length &&
+      outside(lines[end + 1] as Line) &&
+      alignedWith(lines[end + 1] as Line, lines[end])
+    )
+      end++;
+    const [before, after] = [lines[start - 1], lines[end + 1]];
+    if (
+      !alignedWith(lines[start] as Line, before) &&
+      !alignedWith(lines[end] as Line, after) &&
+      !(isRowBeside(lines[start] as Line, before) && isRowBeside(lines[end] as Line, after))
+    )
+      append(
+        found,
+        lines.slice(start, end + 1).filter((line) => !FLOAT_LABEL.test(line.text)),
+      );
+    start = end;
+  }
+  return found;
+}
+
+/** Whether two lines of about the same size stand within three times the larger's size on one page. */
+function isNear(line: Line, other: Line): boolean {
+  return (
+    other.page === line.page &&
+    Math.abs(other.size - line.size) <= 1.2 &&
+    Math.abs(other.y - line.y) <= 3 * Math.max(other.size, line.size)
+  );
+}
+
+/** Whether a line's neighbour is a table's row: three cells or more. */
+function isRowBeside(line: Line, other: Line | undefined): boolean {
+  return other !== undefined && other.cells.length >= 3 && isNear(line, other);
+}
+
+/**
+ * Whether `line` and its neighbour `other` are lines of one block: near each other, and
+ * `line` over or under one of the other's cells. A row whose cells differ in size is a sidebar's line that shares
+ * a baseline with the body text beside it, not a row of a block.
+ */
+function alignedWith(line: Line, other: Line | undefined): boolean {
+  return (
+    other !== undefined &&
+    isNear(line, other) &&
+    other.cells.some((cell) => left(cell) <= line.right && rightOf(cell) >= line.x) &&
+    other.cells.every((cell) => Math.abs(dominantSize(cell) - other.size) <= 0.6)
+  );
 }
 
 /** Lines grouped by page and column, each group in reading order. */
 export function byColumn(lines: Line[]): Map<string, Line[]> {
-  const groups = new Map<string, Line[]>();
-  for (const line of lines) {
-    const key = `${line.page}:${line.column}`;
-    const group = groups.get(key);
-    if (group) group.push(line);
-    else groups.set(key, [line]);
-  }
-  return groups;
+  return groupBy(lines, (line) => `${line.page}:${line.column}`);
 }
 
-/** The pages' lines in reading order, furniture removed. */
-export function layout(pages: Page[]): Layout {
-  const bodySize = dominantSize(pages.flatMap((page) => page.runs));
-  // The pages without a first-page margin column, which is split off before any gutter is sought.
-  const bodyPages = [...pages];
-  const cells = bodyPages.map((page) => rowCells(rows(page.runs)));
-  const [first] = bodyPages;
-  const margin = first && splitMargin(first, cells[0] ?? [], bodySize);
-  if (margin) {
-    bodyPages[0] = margin.page;
-    cells[0] = rowCells(rows(margin.page.runs));
-  }
-  const splits = gutters(bodyPages, cells, bodySize);
-  // The gutter is found from rows built across the page; with it known, they are rebuilt on each side.
-  for (const [i, page] of bodyPages.entries()) {
-    const split = splits[i];
-    if (split !== undefined) cells[i] = rowCells(sideRows(page.runs, split));
-  }
-  const all = [
-    ...(margin?.lines ?? []),
-    ...bodyPages.flatMap((page, i) => pageLines(page, cells[i] ?? [], splits[i], bodySize)),
-  ];
-  const drop = furniture(all, pages, bodySize);
-  const lines = all.filter((line) => !drop.has(line) && line.text !== '');
+/**
+ * The usual distance between consecutive baselines of body text, and the closest usual one:
+ * where blocks of one line outnumber the text's own, the median is the space between them.
+ */
+function lineSpacing(lines: Line[], bodySize: number): { leading: number; lineGap: number } {
   const gaps: number[] = [];
   for (let i = 1; i < lines.length; i++) {
     const [a, b] = [lines[i - 1], lines[i]];
@@ -743,6 +645,47 @@ export function layout(pages: Page[]): Layout {
       if (gap > 0 && gap < bodySize * 3) gaps.push(gap);
     }
   }
-  gaps.sort((a, b) => a - b);
-  return { bodySize, lineGap: gaps[Math.floor(gaps.length / 2)] ?? bodySize * 1.2, lines };
+  const lineGap = quantile(gaps, 0.5) ?? bodySize * 1.2;
+  return { leading: quantile(gaps, 0.25) ?? lineGap, lineGap };
+}
+
+/** The pages' lines in reading order, furniture removed. */
+export function layout(read: Page[]): Layout {
+  const bodySize = textSize(read);
+  const pages = settleLargeGlyphs(boldBesideText(read, bodySize), bodySize);
+  // The pages without a first-page margin column, which is split off before any gutter is sought.
+  const bodyPages = [...pages];
+  const cells = bodyPages.map((page) => splitRows(rows(page.runs)));
+  const numbers = pageNumberRuns(bodyPages, cells);
+  for (const [i, page] of bodyPages.entries()) {
+    const runs = page.runs.filter((run) => !numbers.has(run));
+    if (runs.length === page.runs.length) continue;
+    bodyPages[i] = { ...page, runs };
+    cells[i] = splitRows(rows(runs));
+  }
+  const [first] = bodyPages;
+  const margin = first && splitMargin(first, cells[0] ?? [], bodySize);
+  if (margin) {
+    bodyPages[0] = margin.page;
+    cells[0] = splitRows(rows(margin.page.runs));
+  }
+  const found = gutters(bodyPages, cells, bodySize);
+  // The gutter is found from rows built across the page; with it known, they are rebuilt on each side.
+  for (const [i, page] of bodyPages.entries()) {
+    const gutter = found[i];
+    if (gutter) cells[i] = splitRows(sideRows(page.runs, gutter));
+  }
+  const all = [
+    ...(margin?.lines ?? []),
+    ...bodyPages.flatMap((page, i) => pageLines(page, cells[i] ?? [], found[i], bodySize)),
+  ];
+  const drop = furniture(all, pages, bodySize);
+  const lines = all.filter((line) => !drop.has(line) && line.text !== '');
+  const { leading, lineGap } = lineSpacing(lines, bodySize);
+  return {
+    bodySize,
+    lineGap,
+    lines: markCaptions(lines, { bodySize, leading, lineGap }),
+    printed: printedWords(lines.map((line) => line.text)),
+  };
 }

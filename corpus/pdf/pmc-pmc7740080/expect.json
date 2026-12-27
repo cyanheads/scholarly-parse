@@ -1,0 +1,10 @@
+{
+  "why": "Advanced Science article whose first page sets a boxed abstract wider than a column over two even columns, so its gutter steps aside under the box, and whose introduction has no heading. Pins the abstract and the introduction as whole texts, neither read across the other, and the authors' addresses at the foot of the page left out.",
+  "quality": "partial",
+  "abstractStartsWith": "Enhanced fluid transport in single-walled carbon nanotubes (SWCNTs) promises to enable major advancements",
+  "contains": [
+    "Carbon nanotubes (CNTs) have garnered sustained interest in many areas of material science due to their outstanding thermal, mechanical, electrical, and fluidic properties"
+  ],
+  "references": 62,
+  "figures": 4
+}
