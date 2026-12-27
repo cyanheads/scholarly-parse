@@ -50,7 +50,7 @@ import { parse } from 'scholarly-parse';
 
 const result = await parse(bytes, { baseUrl: url });
 if (!result.ok && result.error.reason === 'blocked') {
-  // a captcha, access-denied, or HTTP error page arrived instead of the paper
+  // a captcha, sign-in, access-denied, or HTTP error page arrived instead of the paper
 }
 ```
 
@@ -92,6 +92,8 @@ if (result.ok) {
   const parts = await inlineImages(toMarkdown(result.document), pdfImageLoader(bytes));
 }
 ```
+
+JPEG 2000, JBIG2, and CCITT fax pictures need `unpdf` 2.1 or later; with an earlier one they stay links.
 
 ## API
 

@@ -1,6 +1,6 @@
 # scholarly-parse - Directory Structure
 
-Generated on: 2026-12-27 13:36:50
+Generated on: 2026-12-27 17:14:53
 
 ```text
 scholarly-parse/
@@ -89,6 +89,7 @@ scholarly-parse/
 │   │   ├── html/
 │   │   │   ├── abstracts.ts
 │   │   │   ├── blocks.ts
+│   │   │   ├── box-names.ts
 │   │   │   ├── context.ts
 │   │   │   ├── index.ts
 │   │   │   ├── inline.ts

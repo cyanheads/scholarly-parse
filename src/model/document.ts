@@ -204,7 +204,10 @@ export interface FigureBlock {
   /** Image description the source provides for accessibility. */
   alt?: string;
   caption?: string;
-  /** Image reference exactly as the source gives it; may be relative to the source document. */
+  /**
+   * Image reference exactly as the source gives it; may be relative to the source document.
+   * A PDF figure's is its picture's place in the file, `<baseUrl>#page=3&image=6`.
+   */
   href?: string;
   /** Every image's reference, in order, when the figure is published as several; {@link href} is the first. */
   hrefs?: string[];
