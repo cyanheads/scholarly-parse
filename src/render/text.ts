@@ -53,7 +53,9 @@ export function toText(document: ScholarlyDocument, options: MarkdownOptions = {
           dropped = true;
         }
       } else {
-        lines.push(prefix(kept) + stripInline(rest.replace(HEADING, '')));
+        // GFM takes the escape off a row's pipes before it reads the cells, in code and TeX too.
+        const line = TABLE_ROW.test(rest) ? rest.replaceAll('\\|', '|') : rest.replace(HEADING, '');
+        lines.push(prefix(kept) + stripInline(line));
       }
       continue;
     }
@@ -66,6 +68,9 @@ export function toText(document: ScholarlyDocument, options: MarkdownOptions = {
 
 /** A table's rule row. */
 const TABLE_RULE = /^\|\s*-{3}/;
+
+/** A table's row: any other text that starts with a pipe has it escaped. */
+const TABLE_ROW = /^\| /;
 
 const HEADING = /^#{1,6}\s+/;
 

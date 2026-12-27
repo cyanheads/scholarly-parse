@@ -88,7 +88,7 @@ export function codeSpanAt(
 
 /** A code span's content as GFM reads it: one space off each end when both have one and it is not all spaces. */
 export function unpadCode(content: string): string {
-  return content.startsWith(' ') && content.endsWith(' ') && content.trim() !== ''
+  return content.startsWith(' ') && content.endsWith(' ') && /[^ ]/.test(content)
     ? content.slice(1, -1)
     : content;
 }
@@ -129,6 +129,26 @@ export function unescapedDollar(markdown: string, from: number): number {
     if (backslashes % 2 === 0) return at;
   }
   return -1;
+}
+
+/**
+ * A destination `link` writes: a URL with a scheme it allows, as `escapeUrl` writes it, then
+ * the closing parenthesis. `escapeUrl` leaves no space, parenthesis, angle bracket, or
+ * backtick, writes every `$` as `\$`, and writes a backslash before punctuation only as `\\`
+ * or before `&` or `$`; a destination that runs into a code span, an autolink, or a formula
+ * another piece wrote is none it writes.
+ */
+const LINK_DESTINATION =
+  /(?:https?|ftp|mailto):(?:[^\s()<>`$\\]|\\[\\&$]|\\(?![!-/:-@[-`{-~]))*\)/iy;
+
+/**
+ * The end of the destination `link` writes after the `]` at `close`, past its closing
+ * parenthesis, or undefined where none stands there.
+ */
+export function destinationEnd(markdown: string, close: number): number | undefined {
+  if (markdown.charAt(close + 1) !== '(') return;
+  LINK_DESTINATION.lastIndex = close + 2;
+  return LINK_DESTINATION.test(markdown) ? LINK_DESTINATION.lastIndex : undefined;
 }
 
 /** An autolink's target: a URL with a scheme `link` writes as one. */

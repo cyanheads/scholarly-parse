@@ -11,7 +11,7 @@
 
 import { largest } from '../model/extremes.js';
 import { bareUrlEnd, bareUrlStarts } from './bare-url.js';
-import { ESCAPABLE } from './scan.js';
+import { ESCAPABLE, unpadCode } from './scan.js';
 
 /** ASCII punctuation CommonMark allows a backslash to escape. */
 const ESCAPABLE_AFTER_BACKSLASH = /\\(?=[!-/:-@[-`{-~])/g;
@@ -276,17 +276,13 @@ function countBackslashesBefore(text: string, at: number): number {
   return backslashes;
 }
 
-/** Escape a value for a GFM table cell: pipes and line breaks would break the row. */
-export function escapeTableCell(text: string): string {
-  return foldLineBreaks(text.replace(/\|/g, '\\|'));
-}
-
 /**
- * Each whitespace run holding a line break folded to one space, in one pass: `\s*\n\s*`
- * rescans a long run of spaces from every position in it.
+ * Each whitespace run holding a line break (a carriage return alone is one to CommonMark)
+ * folded to one space, in one pass: `\s*\n\s*` rescans a long run of spaces from every
+ * position in it.
  */
 export function foldLineBreaks(text: string): string {
-  return text.replace(/\s+/g, (run) => (run.includes('\n') ? ' ' : run));
+  return text.replace(/\s+/g, (run) => (/[\n\r]/.test(run) ? ' ' : run));
 }
 
 /** The shortest backtick fence that no run of backticks inside `text` can close. */
@@ -295,10 +291,13 @@ export function codeFence(text: string, minimum = 3): string {
   return '`'.repeat(Math.max(minimum, longest + 1));
 }
 
-/** Wrap text as an inline code span that no backtick inside it can close. */
+/**
+ * Wrap text as an inline code span that no backtick inside it can close, padded where a
+ * backtick would meet the fence or GFM would take the text's own edge spaces as padding.
+ */
 export function codeSpan(text: string): string {
   const fence = codeFence(text, 1);
-  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+  const pad = text.startsWith('`') || text.endsWith('`') || unpadCode(text) !== text ? ' ' : '';
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 

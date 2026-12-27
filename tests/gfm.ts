@@ -27,9 +27,9 @@ export function parseGfm(markdown: string, { textPass = true } = {}): Root {
  * The markup a client renders from `markdown`, in document order: `html:<value>` for raw
  * HTML, `image:<url>`, `link:<url>` for every link (an autolink, a bare URL GFM links, or
  * `[text](url)`), and `emphasis`, `strong`, `delete` for each such span. Text that
- * renders as text appears nowhere.
+ * renders as text appears nowhere. `options` are {@link parseGfm}'s.
  */
-export function gfmMarkup(markdown: string): string[] {
+export function gfmMarkup(markdown: string, options?: { textPass?: boolean }): string[] {
   const found: string[] = [];
   const walk = (node: Node) => {
     if (node.type === 'html') found.push(`html:${node.value}`);
@@ -39,7 +39,7 @@ export function gfmMarkup(markdown: string): string[] {
       found.push(node.type);
     if ('children' in node) for (const child of node.children) walk(child);
   };
-  walk(parseGfm(markdown));
+  walk(parseGfm(markdown, options));
   return found;
 }
 

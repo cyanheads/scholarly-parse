@@ -28,6 +28,7 @@ import {
   autolinkAt,
   codeSpanAt,
   codeSpanCloser,
+  destinationEnd,
   ESCAPABLE,
   insertBackslashes,
   pairBrackets,
@@ -218,21 +219,20 @@ function unlinkText(markdown: string): string {
       }
       case '[': {
         const close = pairs.get(start);
-        if (close === undefined || markdown.charAt(close + 1) !== '(') break;
-        LINK_DESTINATION.lastIndex = close + 2;
-        if (!LINK_DESTINATION.test(markdown)) break;
+        const linkEnd = close === undefined ? undefined : destinationEnd(markdown, close);
+        if (close === undefined || linkEnd === undefined) break;
         if (isFormulaImage(markdown, start, close)) {
-          end = LINK_DESTINATION.lastIndex;
+          end = linkEnd;
           break;
         }
-        destinations.set(close, LINK_DESTINATION.lastIndex);
+        destinations.set(close, linkEnd);
         text = '';
         break;
       }
       default: {
-        const destinationEnd = destinations.get(start);
-        if (destinationEnd === undefined) break;
-        end = destinationEnd;
+        const linkEnd = destinations.get(start);
+        if (linkEnd === undefined) break;
+        end = linkEnd;
         text = '';
       }
     }
@@ -260,6 +260,11 @@ export function formulaImage(url: string | undefined): string {
   return image(FORMULA_ALT, url) || `[${FORMULA_ALT}]`;
 }
 
+/** A file named where its text stands (a supplement, a footnote, a table cell). No address names nothing. */
+export function fileNote(href: string | undefined): string {
+  return href ? `(file: ${escapeInline(href)})` : '';
+}
+
 /** Inline math: `$tex$`. Empty TeX renders nothing. */
 export function inlineMath(tex: string): string {
   const expression = tex.replace(/\s+/g, ' ').trim();
@@ -268,16 +273,6 @@ export function inlineMath(tex: string): string {
 
 /** What can start a seam to repair, a span the seam pass leaves alone, or a bare URL. */
 const SEAM = /[\\`<$[\]]|https?:\/\/|www\./gi;
-
-/**
- * A destination `link` writes: a URL with a scheme it allows, as `escapeUrl` writes it, then
- * the closing parenthesis. `escapeUrl` leaves no space, parenthesis, angle bracket, or
- * backtick, writes every `$` as `\$`, and writes a backslash before punctuation only as `\\`
- * or before `&` or `$`; a destination that runs into a code span, an autolink, or a formula
- * another piece wrote is none it writes.
- */
-const LINK_DESTINATION =
-  /(?:https?|ftp|mailto):(?:[^\s()<>`$\\]|\\[\\&$]|\\(?![!-/:-@[-`{-~]))*\)/iy;
 
 /**
  * Inline Markdown assembled from separately escaped pieces, with the seams between them
@@ -370,9 +365,7 @@ function escapeLiveUnderscores(markdown: string): string {
         break;
       }
       case ']':
-        if (markdown.charAt(end) !== '(') break;
-        LINK_DESTINATION.lastIndex = start + 2;
-        if (LINK_DESTINATION.test(markdown)) end = LINK_DESTINATION.lastIndex;
+        end = destinationEnd(markdown, start) ?? end;
         break;
       default:
         while (markdown.charAt(end) === '_') end++;
@@ -423,20 +416,21 @@ function repairSeams(markdown: string): string {
       case '[':
         labels++;
         break;
-      case ']':
+      case ']': {
         if (markdown.charAt(end) !== '(') {
           labels = Math.max(0, labels - 1);
           break;
         }
-        LINK_DESTINATION.lastIndex = start + 2;
-        if (!LINK_DESTINATION.test(markdown)) {
+        const linkEnd = destinationEnd(markdown, start);
+        if (linkEnd === undefined) {
           out.push(markdown.slice(at, start), '\\');
           at = start;
         } else if (labels > 0) {
           labels--;
-          end = LINK_DESTINATION.lastIndex;
+          end = linkEnd;
         }
         break;
+      }
       default: {
         const url = labels === 0 ? bareUrlAt(start) : undefined;
         if (!url) break;
@@ -460,11 +454,8 @@ function repairSeams(markdown: string): string {
 function linkOpeners(markdown: string): Set<number> {
   const openers = new Set<number>();
   if (!markdown.includes('[') || !BARE_URL_START.test(markdown)) return openers;
-  for (const [open, close] of pairBrackets(markdown).pairs) {
-    if (markdown.charAt(close + 1) !== '(') continue;
-    LINK_DESTINATION.lastIndex = close + 2;
-    if (LINK_DESTINATION.test(markdown)) openers.add(open);
-  }
+  for (const [open, close] of pairBrackets(markdown).pairs)
+    if (destinationEnd(markdown, close) !== undefined) openers.add(open);
   return openers;
 }
 

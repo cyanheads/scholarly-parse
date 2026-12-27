@@ -9,7 +9,6 @@ import {
   codeSpan,
   escapeBlockStart,
   escapeInline,
-  escapeTableCell,
   escapeUrl,
   isSafeUrl,
 } from '../../src/render/escape.js';
@@ -256,27 +255,22 @@ describe('escapeBlockStart', () => {
   });
 });
 
-describe('escapeTableCell', () => {
-  it('escapes pipes and folds line breaks into spaces', () => {
-    expect(escapeTableCell('a | b\n  c')).toBe('a \\| b c');
-  });
-
-  it('folds line breaks in one pass over a long run of spaces', async () => {
-    const spaces = ' '.repeat(100_000);
-    expect(escapeTableCell(`a${spaces}b\n c`)).toBe(`a${spaces}b c`);
-    await expectLinear((n) => `a${' '.repeat(n)}b\n c`, escapeTableCell, {
-      from: 1_000,
-      to: 64_000,
-    });
-  });
-});
-
 describe('code spans', () => {
   it('fences with more backticks than any run inside', () => {
     expect(codeFence('plain')).toBe('```');
     expect(codeFence('has ```` four')).toBe('`````');
     expect(codeSpan('a`b')).toBe('``a`b``');
     expect(codeSpan('`edge`')).toBe('`` `edge` ``');
+  });
+
+  it.each([
+    [' a ', '`  a  `'],
+    [' \u00a0 ', '`  \u00a0  `'],
+    ['  ', '`  `'],
+    [' a', '` a`'],
+  ])('keeps the spaces at the edges of %j, which GFM would take as padding', (text, span) => {
+    expect(codeSpan(text)).toBe(span);
+    expect(gfmText(`x${span}x`)).toBe(`x${text}x`);
   });
 
   it('fences text holding hundreds of thousands of backtick runs', () => {

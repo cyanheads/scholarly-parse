@@ -20,15 +20,9 @@ import type {
 } from '../model/document.js';
 import { largest } from '../model/extremes.js';
 import { abstractId, FLOATS_ID, FOOTNOTES_ID, REFERENCES_ID } from '../model/section-ids.js';
-import {
-  codeFence,
-  escapeBlockStart,
-  escapeInline,
-  escapeTableCell,
-  escapeTex,
-  foldLineBreaks,
-} from './escape.js';
-import { formulaImage, image, joinInlineSeams, link } from './inline.js';
+import { codeFence, escapeBlockStart, escapeInline, escapeTex, foldLineBreaks } from './escape.js';
+import { fileNote, formulaImage, image, joinInlineSeams, link } from './inline.js';
+import { tableCell } from './table-cell.js';
 
 /** What to include when rendering. Everything is included by default. */
 export interface MarkdownOptions {
@@ -373,7 +367,7 @@ function renderLeaf(block: LeafBlock): string {
       return renderFigure(block);
     case 'supplement': {
       const text = labeled(block.label ?? 'Supplementary material', block.caption);
-      return block.href ? `${text} (file: ${escapeInline(block.href)})` : text;
+      return block.href ? `${text} ${fileNote(block.href)}` : text;
     }
     case 'formula': {
       const label = block.label?.replace(/^\((.*)\)$/, '$1').trim();
@@ -557,14 +551,13 @@ function renderTable(table: TableBlock): string {
     parts.push(`*Table content not available (${table.unextractable ?? 'no-rows'}).*`);
   } else {
     const width = largest(table.rows.map((row) => row.length));
-    const cell = (value: string | undefined) => escapeTableCell(value ?? '');
     const headerRows = table.rows.slice(0, table.headerRows);
     const header = Array.from({ length: width }, (_, col) => {
       const values = headerRows.map((row) => row[col] ?? '').filter(Boolean);
       return [...new Set(values)].join(' / ');
     });
     const line = (cells: (string | undefined)[]) =>
-      `| ${Array.from({ length: width }, (_, i) => cell(cells[i])).join(' | ')} |`;
+      `| ${Array.from({ length: width }, (_, i) => tableCell(cells[i] ?? '')).join(' | ')} |`;
     parts.push(
       [
         line(header),
