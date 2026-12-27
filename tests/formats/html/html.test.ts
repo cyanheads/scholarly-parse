@@ -519,15 +519,18 @@ describe('outline', () => {
         ${section('References', '<ol><li>1. Roe R. A cited work. 2020.</li></ol>', 'section ref-list')}
         ${section('Methods', `<p>${PROSE}</p><h3>Study sites</h3><p>${PROSE}</p>`)}
         ${section('Figure legends', `<p>${PROSE}</p>`)}
+        ${section('Tables', '<div class="table"><table><tr><td>4</td></tr></table></div>')}
         ${section('Acknowledgements', '<p>Thanks.</p>')}
         ${section('Article metrics', '<p>12 views</p>')}
       </div>
-      <div class="pane"><h2>Subject Area</h2><p>${PROSE}</p></div>`),
+      <div class="pane"><h2>Subject Area</h2><p>${PROSE}</p></div>
+      <div class="pane"><h2>Figures</h2><p>${PROSE}</p></div>`),
     );
     expect(document.body.map((s) => [s.title, s.sections.map((sub) => sub.title)])).toEqual([
       ['Main', []],
       ['Methods', ['Study sites']],
       ['Figure legends', []],
+      ['Tables', []],
     ]);
     expect(document.back.map((s) => s.title)).toEqual(['Acknowledgements']);
     expect(document.references).toHaveLength(1);
@@ -1181,12 +1184,15 @@ describe('references', () => {
           <a href="/lookup/external-ref?access_num=31774959&amp;link_type=MED&amp;atom=%2Fbiorxiv.atom"><span>PubMed</span></a></div></li>
         <li><span class="ref-label">3.</span><div class="cit ref-cit"><cite>Poe E. A web page. <a href="https://example.com/page">https://example.com/page</a></cite>
           <a href="/lookup/google-scholar?link_type=googlescholar"><span>Google Scholar</span></a></div></li>
+        <li><span class="ref-label">4.</span><div class="cit ref-cit"><cite>Moe M. A fourth work. 2018.</cite>
+          <a href="/lookup/external-ref?access_num=https://doi.org/10.1000/whole.4&amp;link_type=DOI"><span>CrossRef</span></a></div></li>
       </ol></div>`),
     );
     expect(document.references.map(({ doi, pmid, url }) => ({ doi, pmid, url }))).toEqual([
       { doi: '10.1000/attr.1', pmid: undefined, url: undefined },
       { doi: '10.1000/link.2', pmid: '31774959', url: undefined },
       { doi: undefined, pmid: undefined, url: 'https://example.com/page' },
+      { doi: '10.1000/whole.4', pmid: undefined, url: undefined },
     ]);
   });
 

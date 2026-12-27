@@ -384,7 +384,10 @@ function opensBoxBeside(heading: Element, list: Element | undefined): boolean {
 
 /** Page furniture that arrives with a heading of its own. */
 const FURNITURE_TITLE =
-  /^(?:ask a research question|information|article details|figures?|tables?|figures and tables|similar (?:content|articles).*|related (?:articles|content|research)|recommended(?: articles)?|comments?|explore related subjects|about this article|rights and permissions|cite this article|article metrics|metrics|share(?: this article)?|author information|authors? and affiliations|associated data|download references|outline|keywords?|subjects?|article (?:information|info)|citations?|cited by|further reading|you may also (?:like|be interested in)|metadata|bibtex)$/i;
+  /^(?:ask a research question|information|article details|similar (?:content|articles).*|related (?:articles|content|research)|recommended(?: articles)?|comments?|explore related subjects|about this article|rights and permissions|cite this article|article metrics|metrics|share(?: this article)?|author information|authors? and affiliations|associated data|download references|outline|keywords?|subjects?|article (?:information|info)|citations?|cited by|further reading|you may also (?:like|be interested in)|metadata|bibtex)$/i;
+
+/** Titles of a page tool listing the article's figures and tables, or, in a box beside the reference list, of a manuscript's own section of them. */
+const FLOATS_TITLE = /^(?:figures?|tables?|figures and tables)$/i;
 
 const ABSTRACT_TITLES: [RegExp, AbstractKind][] = [
   [/^(?:abstract|summary|structured abstract)$/i, 'main'],
@@ -467,8 +470,9 @@ function classify(outline: Outline, hasTitleHeading: boolean, ctx: HtmlContext):
     }
     const kind = kindFromTitle(title);
     const afterReferences = lists.length > 0;
-    const pastArticle = afterReferences && !kind && !opensBoxBeside(raw.heading, listBox);
-    if (FURNITURE_TITLE.test(title) || pastArticle) {
+    const besideList = opensBoxBeside(raw.heading, listBox);
+    const furniture = FURNITURE_TITLE.test(title) || (FLOATS_TITLE.test(title) && !besideList);
+    if (furniture || (afterReferences && !kind && !besideList)) {
       // Furniture with a box of its own: what follows the box, before the next heading, is article text.
       const container = openedContainer(raw.heading);
       if (container && !afterReferences) {

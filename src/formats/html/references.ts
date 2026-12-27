@@ -152,7 +152,7 @@ function readList(nodes: Node[], ctx: HtmlContext): Reference[] {
         hrefs
           .map(
             (h) =>
-              /doi\.org\/(10\.\d{4,9}\/[^?#\s]+)/i.exec(safeDecode(h))?.[1] ?? resolverId(h, 'DOI'),
+              resolverId(h, 'DOI') ?? /doi\.org\/(10\.\d{4,9}\/[^?#\s]+)/i.exec(safeDecode(h))?.[1],
           )
           .find(Boolean),
       ) ??
