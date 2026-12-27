@@ -58,9 +58,10 @@ const LOADS_AT_ONCE = 4;
  *
  * An image stays only a link when the loader returns nothing for it, or a file that is not
  * a PNG, JPEG, GIF, or WebP by its opening bytes. An address linked more than once is
- * loaded once and its picture shown at the first link. Loads start in reading order, a few
- * at a time; if one throws, no more start and this rejects with its error. A formula's image
- * inside a link's text is not loaded: a picture there would cut the link in two.
+ * loaded once per call and its picture shown at the first link the window holds. Loads start
+ * in reading order, a few at a time; if one throws, no more start and this rejects with its
+ * error. A formula's image inside a link's text is not loaded: a picture there would cut the
+ * link in two.
  *
  * To page a long document, pass the whole Markdown and a `window` of it, not a slice: a
  * slice can start inside a code block or cut a link in two. An image belongs to the window

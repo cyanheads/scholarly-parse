@@ -4,7 +4,7 @@ All notable changes to this project. Each entry links to its full per-version fi
 
 ## [0.3.0](changelog/0.3.x/0.3.0.md) — 2026-12-26
 
-inlineImages splits rendered Markdown into text and pictures, images with a web address are written as Markdown images, and parseHtml reads every reference list and keeps the sections set beside it.
+inlineImages splits rendered Markdown into text and pictures, images with a web address are written as Markdown images, and parseHtml reads every reference section and keeps the sections set beside it.
 
 ## [0.2.4](changelog/0.2.x/0.2.4.md) — 2026-11-30
 
