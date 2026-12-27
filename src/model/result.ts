@@ -32,8 +32,7 @@ export interface ParseFailure {
 
 /** The outcome of a parse. */
 export type ParseResult =
-  | { document: ScholarlyDocument; ok: true }
-  | { error: ParseFailure; ok: false };
+  { document: ScholarlyDocument; ok: true } | { error: ParseFailure; ok: false };
 
 /** Options every parser accepts. */
 export interface ParseOptions {

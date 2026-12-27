@@ -322,8 +322,7 @@ const SEPARATING: ReadonlySet<string> = new Set([
 ]);
 
 type Token =
-  | { closing: boolean; empty: boolean; kind: 'tag'; name: string }
-  | { kind: 'text'; value: string };
+  { closing: boolean; empty: boolean; kind: 'tag'; name: string } | { kind: 'text'; value: string };
 
 const XML_ENTITIES: ReadonlyMap<string, string> = new Map(
   Object.entries({ amp: '&', apos: "'", gt: '>', lt: '<', quot: '"' }),

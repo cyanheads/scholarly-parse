@@ -180,8 +180,7 @@ const text = (node: XNode | undefined) => (node ? squash(rawText(node)) : '');
 
 /** `unstated` marks a source that names no license URL at all, as opposed to a refused one. */
 type LicenseVerdict =
-  | { ok: true; license: License }
-  | { ok: false; reason: string; unstated?: boolean };
+  { ok: true; license: License } | { ok: false; reason: string; unstated?: boolean };
 
 /**
  * Map a license URL to an allowlisted ID. Only the unported Creative Commons forms are
