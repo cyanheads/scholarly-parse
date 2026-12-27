@@ -396,7 +396,50 @@ describe('blocks', () => {
         }),
       ],
     });
-    expect(toText(document).trim()).toBe('Figure 1. A cell.\n\nwhere [formula] is the rate.');
+    expect(toText(document)).toBe('Figure 1. A cell.\n\nwhere [formula] is the rate.\n');
+  });
+
+  it('leaves no blank line in plain text where a figure without a caption opens or ends it', () => {
+    const image: Block = { href: 'https://x.org/a.png', type: 'figure' };
+    const document = documentOf({
+      body: [
+        section('s1', {
+          blocks: [
+            image,
+            { text: 'One.', type: 'paragraph' },
+            { blocks: [image, { text: 'Two.', type: 'paragraph' }], type: 'quote' },
+            {
+              items: [[{ text: 'Three.', type: 'paragraph' }, image]],
+              ordered: false,
+              type: 'list',
+            },
+            image,
+          ],
+        }),
+      ],
+    });
+    expect(toText(document)).toBe('One.\n\nTwo.\n\n- Three.\n');
+  });
+
+  it('keeps a paragraph in plain text whose own text reads as an image', () => {
+    const paragraphs = [
+      [escapeInline('![logo](https://x.org/a.png)'), '![logo](https://x.org/a.png)'],
+      [`${escapeInline('![see ')}${link('the site', 'https://x.org')}`, '![see the site'],
+    ] as const;
+    for (const [text, plain] of paragraphs) {
+      const document = documentOf({
+        body: [section('s1', { blocks: [{ text, type: 'paragraph' }] })],
+      });
+      expect(toText(document)).toBe(`${plain}\n`);
+    }
+  });
+
+  it('names a figure’s image Figure when its label holds no text', () => {
+    const href = 'https://x.org/a.png';
+    for (const label of ['', '.', ' : '])
+      expect(blocksMarkdown([{ href, label, type: 'figure' }]).split('\n')[0]).toBe(
+        '![Figure](https://x.org/a.png)',
+      );
   });
 
   it('starts a list item whose figure comes first with its caption in plain text', () => {

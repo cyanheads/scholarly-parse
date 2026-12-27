@@ -351,7 +351,7 @@ function labeled(label: string | undefined, caption: string | undefined): string
 
 /** A figure: each of its images that has a web address, named by its label, then its label and caption. */
 function renderFigure(figure: FigureBlock): string {
-  const name = figure.label?.replace(/[.:]\s*$/, '') ?? 'Figure';
+  const name = figure.label?.replace(/[.:]\s*$/, '').trim() || 'Figure';
   const hrefs = figure.hrefs ?? [figure.href];
   const images = hrefs.map((href, i) =>
     image(hrefs.length > 1 ? `${name} (${i + 1} of ${hrefs.length})` : name, href),

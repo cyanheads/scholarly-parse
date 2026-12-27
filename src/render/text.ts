@@ -10,7 +10,7 @@
 import type { ScholarlyDocument } from '../model/document.js';
 import { markdownLines } from './lines.js';
 import { type MarkdownOptions, toMarkdown } from './markdown.js';
-import { readInline } from './read-inline.js';
+import { isFormulaImage, readInline } from './read-inline.js';
 
 /** Render a document as plain text. Options are the same as for Markdown. */
 export function toText(document: ScholarlyDocument, options: MarkdownOptions = {}): string {
@@ -19,6 +19,8 @@ export function toText(document: ScholarlyDocument, options: MarkdownOptions = {
   let marker = '';
   // The last list marker left on a line of its own by a dropped image, and that line.
   let bare: { line: number; marker: string } | undefined;
+  // Whether an image's line was just dropped: the blank line after it goes too.
+  let dropped = false;
   /** A line's prefix, with the bare marker moved to it when the line goes on in that item. */
   const prefix = (kept: string): string => {
     if (!bare) return kept;
@@ -29,6 +31,10 @@ export function toText(document: ScholarlyDocument, options: MarkdownOptions = {
     return opened + kept.slice(opened.length);
   };
   for (const { kept, kind, rest } of markdownLines(toMarkdown(document, options))) {
+    if (dropped) {
+      dropped = false;
+      if (kind === 'text' && !rest) continue;
+    }
     if (kind === 'open') {
       const opened = prefix(kept);
       marker = /\S/.test(opened) ? opened : '';
@@ -37,11 +43,15 @@ export function toText(document: ScholarlyDocument, options: MarkdownOptions = {
     if (kind === 'text') {
       if (!rest || TABLE_RULE.test(rest)) {
         lines.push(rest ? '' : kept);
-      } else if (FIGURE_IMAGE.test(rest)) {
+      } else if (isFigureImage(rest)) {
         // Plain text has no images, so a figure's goes and its caption stays.
         const opened = prefix(kept);
-        if (/\S/.test(opened)) bare = { line: lines.length, marker: opened };
-        lines.push(opened.trimEnd());
+        if (/\S/.test(opened)) {
+          bare = { line: lines.length, marker: opened };
+          lines.push(opened.trimEnd());
+        } else {
+          dropped = true;
+        }
       } else {
         lines.push(prefix(kept) + stripInline(rest.replace(HEADING, '')));
       }
@@ -59,8 +69,16 @@ const TABLE_RULE = /^\|\s*-{3}/;
 
 const HEADING = /^#{1,6}\s+/;
 
-/** A line holding one image and nothing else: a figure's. */
-const FIGURE_IMAGE = /^!\[(?!formula\]).*\]\(https?:[^\s()]*\)$/i;
+/** True for a line holding one image and nothing else, a figure's: a formula's keeps its marker. */
+function isFigureImage(line: string): boolean {
+  if (!line.startsWith('![')) return false;
+  const [image] = readInline(line).images;
+  return (
+    image?.start === 1 &&
+    image.end === line.length &&
+    !isFormulaImage(line, image.start, image.close)
+  );
+}
 
 /**
  * Inline Markdown this package emits → plain text, as GFM reads it ({@link readInline}):
