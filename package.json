@@ -138,7 +138,7 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
-    "fast-xml-parser": "^5.12.1"
+    "fast-xml-parser": "^5.12.2"
   },
   "overrides": {
     "domutils": "^4.1.2"
