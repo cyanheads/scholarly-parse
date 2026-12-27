@@ -49,6 +49,8 @@ interface GraphicsState {
   masked: boolean;
   /** Some clip in force is no upright rectangle, so only part of `clip` shows. */
   shaped: boolean;
+  /** A transparency group being drawn is itself faded, blended, or masked, whatever is set inside it. */
+  veiled: boolean;
 }
 
 const INITIAL: GraphicsState = {
@@ -57,6 +59,7 @@ const INITIAL: GraphicsState = {
   ctm: [1, 0, 0, 1, 0, 0],
   masked: false,
   shaped: false,
+  veiled: false,
 };
 
 /** `m` applied before `n`: the matrix that maps a point through `m` then `n`. */
@@ -183,8 +186,15 @@ export function walkOperators(
       forms.push({ saves: saved.length, state });
       const [matrix, bbox] = args as [Matrix | null, number[] | null];
       // pdf.js moves a transparency group's box to the `beginGroup` just before.
-      const group = fnArray[i - 1] === ops.beginGroup ? argsArray[i - 1]?.[0] : undefined;
+      const inGroup = fnArray[i - 1] === ops.beginGroup;
+      const group = inGroup ? argsArray[i - 1]?.[0] : undefined;
       const box = bbox ?? (group as { bbox?: number[] | null } | undefined)?.bbox;
+      // A group is drawn from plain paint, then painted as one under what was set outside it.
+      if (inGroup) {
+        const { alpha, blended, masked } = state;
+        const veiled = state.veiled || alpha !== 1 || blended || masked;
+        state = { ...state, alpha: 1, blended: false, masked: false, veiled };
+      }
       if (matrix) state = { ...state, ctm: multiply(matrix, state.ctm) };
       if (box?.length === 4)
         state = { ...state, clip: overlap(mapBox(box, state.ctm), state.clip) };

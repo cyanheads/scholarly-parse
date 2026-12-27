@@ -59,20 +59,23 @@ const TEX_FONTS: [RegExp, TexStyle][] = [
 const MATH_FONT =
   /^(?:STIX(?:Two)?Math|STIX-(?:Italic|Regular)|Cambria.?Math|Symbol|MTSY|MTMI|RMTMI|Euclid|LucidaNewMath|rsfs|TeX_CM_Maths)/i;
 
-/** A weight or slope written out, wherever it stands in the name (`LMRomanDemi10-Regular`). */
+/**
+ * A weight or slope written out, wherever it stands in the name (`LMRomanDemi10-Regular`,
+ * `GothamMedium`). Medium counts as bold: beside a lighter text face it is the weight a
+ * paper's labels and headings are set in.
+ */
 const BOLD = /bold|black(?!adder|board|letter)|heavy/i;
-const DEMI = /Demi(?![a-z])|\bdemi\b/;
+const DEMI_OR_MEDIUM = /(?:Demi|Medium)(?![a-z])|\bdemi\b/;
 const ITALIC = /italic|oblique|slant/i;
 
 /**
  * Style abbreviations: Adobe's list for the style part of a font name (Technical Note
  * #5088), the `Smbd`, `Medi`, `Ita`, `Ital`, and `Obli` foundries add to it, a CSS weight,
  * and the bare `B`, `I`, and `BI` typesetting houses close a hashed name with
- * (`AdvOT83f7eb24.B`, `AdvOpti-BI`). Medium counts as bold: beside a lighter text face it is
- * the weight a paper's labels and headings are set in.
+ * (`AdvOT83f7eb24.B`, `AdvOpti-BI`).
  */
 const BOLD_CODE =
-  /(?:Bd|Blk|Dm|Hv|Md|Medi(?:um)?|Smbd)(?![a-z])|[-_,. ](?:bd|medi(?:um)?)\b|[-_,.](?:BI?|bi?)$|[-_,. ][6-9]00(?!\d)/;
+  /(?:Bd|Blk|Dm|Hv|Md|Medi|Smbd)(?![a-z])|[-_,. ](?:bd|medi(?:um)?)\b|[-_,.](?:BI?|bi?)$|[-_,. ][6-9]00(?!\d)/;
 const ITALIC_CODE =
   /(?:Ic|It|Ita|Ital|Ks|Obli?|Sl)(?![a-z])|(?:Bd|Blk|Cn|Ex|Hv|Lt|Md)O(?![a-z])|[-_,. ]ita?\b|[-_,.](?:B?I|b?i)$/;
 
@@ -105,7 +108,7 @@ export function fontFace(name: string): FontFace {
       ? [BOLD_END.test(face), ITALIC_END.test(face)]
       : [BOLD_CODE.test(face.slice(separator)), ITALIC_CODE.test(face.slice(separator))];
   return {
-    bold: bold || BOLD.test(face) || DEMI.test(face),
+    bold: bold || BOLD.test(face) || DEMI_OR_MEDIUM.test(face),
     italic: italic || ITALIC.test(face),
     math: MATH_FONT.test(face),
   };

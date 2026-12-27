@@ -7,6 +7,7 @@ import { largest, smallest } from '../../model/extremes.js';
 import { dominantSize } from './body-type.js';
 import { cellText, left, rightOf } from './cells.js';
 import type { Page, Run } from './load.js';
+import { ABSTRACT_PART, bareTitle } from './section-names.js';
 
 /** The boundary between a page's two columns. */
 export interface Gutter {
@@ -240,7 +241,9 @@ const EDGES = 8;
  * of the page, or a third where they are as small) start within 3% of the page width after
  * it. It runs from the first cell under the title's type to the last small one, so neither
  * the short last line of a title over it nor a heading under it is taken in. Cells in the
- * page's top and bottom 8% are left out, so a running footer may cross the edge.
+ * page's top and bottom 8% are left out, so a running footer may cross the edge. Two small
+ * cells naming parts of an abstract (`Background`, `Results`) are the labels of a structured
+ * one, hung beside its text, and no sidebar's.
  */
 export function marginColumn(
   rowCells: Run[][][],
@@ -253,6 +256,7 @@ export function marginColumn(
       // Two lines set level with a larger one beside them can share a cell.
       bottom: smallest(cell.map((run) => run.y)),
       end: rightOf(cell),
+      namesPart: ABSTRACT_PART.test(bareTitle(cellText(cell))),
       size: dominantSize(cell),
       start: left(cell),
       y: largest(cell.map((run) => run.y)),
@@ -275,7 +279,9 @@ export function marginColumn(
       const small = margin.filter((cell) => cell.size <= bodySize - 1);
       const first = margin.find((cell) => cell.size < bodySize * 1.25);
       const last = small.at(-1);
-      if (first && last && small.length >= LEAST && main >= LEAST && main > (best?.main ?? 0))
+      const isAbstract = small.filter((cell) => cell.namesPart).length >= 2;
+      const enough = small.length >= LEAST && main >= LEAST && main > (best?.main ?? 0);
+      if (first && last && enough && !isAbstract)
         best = { bottom: last.bottom, main, top: first.y, x };
       margin = [];
       main = 0;

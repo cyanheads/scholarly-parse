@@ -26,8 +26,8 @@ interface OpenPage {
  *
  * A picture comes as the page shows it: in one piece where the file stores it in strips or
  * tiles, cut to the part shown, and on white where it is transparent. An address that names
- * no picture of the file loads as `undefined`, and so does a picture that can't be decoded
- * whole, one over 40 million pixels, and every picture of a file that can't be opened.
+ * no picture of the file loads as `undefined`, and so does a picture pdf.js can't decode, one
+ * over 40 million pixels, and every picture of a file that can't be opened.
  *
  * Reading a page decodes all its images, so loads run one at a time, and those asked for
  * together share the reading of a page. The file is closed once none is waiting: between

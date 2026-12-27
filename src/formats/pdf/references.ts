@@ -15,8 +15,11 @@ import { inColumns } from './reference-columns.js';
 import { entryNumber, isShortList, numberedStarts } from './reference-numbers.js';
 import { entryText } from './reference-text.js';
 
-/** A PubMed ID after its label: PLOS prints `PMID: 15083155`, JMIR `[Medline: 35914779]`. */
-const PMID = /\b(?:PMID|Medline):?\s{0,4}(\d{1,9})\b/i;
+/**
+ * A PubMed ID after its label: PLOS prints `PMID: 15083155`, JMIR `[Medline: 35914779]`. With
+ * no colon, `Medline 1966 to 2002` is a title's.
+ */
+const PMID = /\b(?:PMID:?|Medline:)\s{0,4}(\d{1,9})\b/i;
 const URL = /\bhttps?:\/\/[^\s<>"]+[^\s<>".,;)]/;
 
 /**

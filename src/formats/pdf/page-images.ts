@@ -77,6 +77,8 @@ interface PaintedImages {
 
 /** What is kept of a page to match its pictures with captions. */
 export interface PageGraphics {
+  /** The page's own box, which need not start at 0. */
+  page: Box;
   /** Where its paths and shadings paint. */
   painted: PaintedCells;
   /** The pictures large enough to be a figure's. */
@@ -115,7 +117,7 @@ export function pageGraphics(
     return;
   if (painted.size > budget.cells) return;
   budget.cells -= painted.size;
-  return { painted, pictures, unread };
+  return { page, painted, pictures, unread };
 }
 
 /**
@@ -126,8 +128,8 @@ export function pageGraphics(
  * drawing or an annotation, or clipped away) and where the page may not show it as it is:
  * then it is `unread`. That is an image in an optional layer, since whether the document
  * shows the layer is not looked up; one under a soft mask, a blend mode, transparency, or a
- * clip that is no rectangle; and one turned by anything but quarters. Image masks and small
- * inline images are `unread` too.
+ * clip that is no rectangle, or in a group painted under one of the first three; and one
+ * turned by anything but quarters. Image masks and small inline images are `unread` too.
  */
 export function paintedImages(
   list: OperatorList,
@@ -161,8 +163,8 @@ export function paintedImages(
       const visible = overlap(overlap(mapBox([0, 0, 1, 1], state.ctm), state.clip), page);
       // Asked this way round, a side that is not a number leaves the image out too.
       if (!(visible.right > visible.left && visible.top > visible.bottom)) return;
-      const { alpha, blended, ctm, masked, shaped } = state;
-      const asItIs = alpha === 1 && !blended && !masked && !shaped && !layers.inside;
+      const { alpha, blended, ctm, masked, shaped, veiled } = state;
+      const asItIs = alpha === 1 && !blended && !masked && !shaped && !veiled && !layers.inside;
       if (fn === ops.paintImageXObject && asItIs && squared(ctm)) {
         const [objectId, width, height] = args as [string, number, number];
         images.push({ height, matrix: ctm, number, objectId, visible, width });

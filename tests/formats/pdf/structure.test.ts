@@ -612,7 +612,7 @@ describe('a text layer set mostly in bold (#90)', () => {
   });
 });
 
-describe('hostile headings', () => {
+describe('bounds on headings', () => {
   const run = (text: string, bold: boolean, x: number, y: number): Run => ({
     bold,
     italic: false,
@@ -676,6 +676,35 @@ describe('hostile headings', () => {
       { from: 1_000, to: 32_000 },
     );
   });
+
+  it.each([
+    ['back matter after one section', (i: number) => (i ? 'Funding' : 'Methods')],
+    [
+      'the parts of one section after back matter',
+      (i: number, n: number) => (i === n - 1 ? 'Results' : (['Methods', 'Funding'][i] ?? 'Trees')),
+    ],
+    [
+      'sections with back matter in each, then back matter alone',
+      (i: number, n: number) =>
+        (i < n / 2 ? ['Methods', 'Funding', 'Trees'][i % 3] : undefined) ?? 'Funding',
+    ],
+  ])(
+    'puts parts back under their sections in time linear in the headings: %s',
+    async (_, title) => {
+      const none = { front: new Set<Line>(), notes: new Set<Line>() };
+      await expectLinear(
+        (n) =>
+          Array.from({ length: n }, (_, i) => {
+            const text = title(i, n);
+            const size = text === 'Methods' || text === 'Results' ? 14 : 10;
+            return { ...line([{ ...run(text, true, 72, 700), size }], 700), page: i + 1, size };
+          }),
+        (all) =>
+          collect({ bodySize: 10, lineGap: 12, lines: all, printed: new Set() }, new Set(), none),
+        { from: 1_000, to: 64_000 },
+      );
+    },
+  );
 
   it('reads one endless run as a label or a list’s heading in time linear in it', async () => {
     for (const piece of ['1.', ' ', 'A', 'Step ', 'r e '])
@@ -825,6 +854,42 @@ describe('small type in a section set at the body’s size', () => {
     expect(contents(lettering.body).at(-1)).toEqual(['Costs', [PROSE.join(' ')]]);
   });
 
+  it('keeps prose set smaller between the text and a captioned float', async () => {
+    const prose = [
+      'Trees were planted in rows that ran from north to south, and watered',
+      'in the dry weeks of the first two summers. Each was cut in the winter',
+      'by the same two growers, who were told only the height to cut it to.',
+    ];
+    const specs = prose.map((line, i) => small(line, 72, 530 - i * 10));
+    const figure = await paper(
+      [...specs, small('Figure 2. The orchard in the winter of the first year', 72, 440)],
+      PROSE,
+    );
+    expect(contents(figure.body).at(-1)).toEqual([
+      'Costs',
+      [PROSE.join(' '), prose.join(' '), 'Figure 2 | The orchard in the winter of the first year'],
+    ]);
+    const table = await paper(
+      [
+        ...specs,
+        small('Table 1. What each orchard cost', 72, 440),
+        ...['Orchard|Trees', 'North|120', 'South|340'].flatMap((row, i) =>
+          row.split('|').map((cell, k) => small(cell, 72 + 120 * k, 422 - i * 14)),
+        ),
+      ],
+      PROSE,
+    );
+    const [text, rest, costs] = table.body.at(-1)?.blocks ?? [];
+    expect([text, rest]).toMatchObject([{ text: PROSE.join(' ') }, { text: prose.join(' ') }]);
+    expect(costs).toMatchObject({
+      rows: [
+        ['Orchard', 'Trees'],
+        ['North', '120'],
+        ['South', '340'],
+      ],
+    });
+  });
+
   it('reads an interview set smaller after the text, its line numbers and speakers set apart', async () => {
     const said = [
       'you wrote that the trees were left to themselves in',
@@ -873,6 +938,61 @@ describe('small type in a section set at the body’s size', () => {
       'declarations',
       'declarations',
     ]);
+  });
+});
+
+describe('keywords in a first page’s margin column', () => {
+  const ABSTRACT = [
+    'Fruit trees carry less in the year after a heavy crop, and growers have pruned them for long',
+    'to even this out, though how much of the wood should go is not known. Here we count the fruit',
+    'of trees pruned to three heights over ten harvests. Trees cut to half their height carried as',
+    'much fruit as those let be, and the crop varied less between the years. All of them stood in',
+    'one field on one kind of soil, and each was picked by hand in the same week of the autumn, so',
+    'that all that set them apart was the height to which they had been cut in the winter before.',
+  ];
+  const TEXT = [
+    'Orchards are planted for thirty years or more, and what is done to a tree in its first winters',
+    'is still seen in the last crops. Most of what growers know of this was handed down to them, and',
+    'very little of it was ever measured on more than a few trees in one field. Light reaches less',
+    'than half of the leaves of a tree that is never cut, and the wood in its shade bears nothing.',
+  ];
+  const set = (texts: string[], x: number, y: number, size: number): TextSpec[] =>
+    texts.map((text, i) => ({ size, text, x, y: y - i * (size + 2) }));
+  /** A paper with `margin` set small beside its abstract, under the title. */
+  const paper = (margin: string[]) =>
+    parse([
+      { font: 'bold', size: 16, text: 'Pruning of orchard trees over ten harvests', x: 40, y: 720 },
+      { size: 10, text: 'Jane Doe and Richard Roe', x: 40, y: 700 },
+      ...set(['Article history:', 'Received 1 May 2020', 'Accepted 3 June 2020'], 40, 660, 6.5),
+      ...set(margin, 40, 620, 6.5),
+      ...set(['Abstract', ...ABSTRACT], 180, 660, 8),
+      { font: 'bold', size: 10, text: '1. Introduction', x: 40, y: 520 },
+      ...set([...TEXT, ...TEXT], 40, 500, 10),
+    ]);
+
+  it.each([
+    [
+      'one to a line under their label',
+      ['Keywords:', 'Orchards', 'Crop load, yearly', 'Fruit set'],
+      ['Orchards', 'Crop load, yearly', 'Fruit set'],
+    ],
+    [
+      'run on from their label',
+      ['Keywords: orchards; crop', 'load; fruit set; tree', 'height.'],
+      ['orchards', 'crop load', 'fruit set', 'tree height'],
+    ],
+    [
+      'run on under their label',
+      ['Keywords', 'orchards, crop load,', 'fruit set, tree', 'height'],
+      ['orchards', 'crop load', 'fruit set', 'tree height'],
+    ],
+  ])('are read %s, and the rest of the margin is left out', async (_, margin, keywords) => {
+    const document = await paper(margin);
+    expect(document.metadata.keywords).toEqual(keywords);
+    expect(document.abstracts.map(({ sections }) => contents(sections))).toEqual([
+      [['', [ABSTRACT.join(' ')]]],
+    ]);
+    expect(contents(document.body)).toEqual([['Introduction', [[...TEXT, ...TEXT].join(' ')]]]);
   });
 });
 

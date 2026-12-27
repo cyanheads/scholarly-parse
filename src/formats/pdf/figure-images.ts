@@ -51,8 +51,6 @@ interface Scene {
   /** Each picture's captions, at most one a side. */
   candidates: Candidate[][];
   graphics: PageGraphics;
-  /** The page's height. */
-  height: number;
   /** The pieces of the lettering that say more than which panel is which. */
   labels: Label[];
   /** Text that is no barrier: a figure's own, or a stray line. */
@@ -136,8 +134,8 @@ function figuresOf(layout: Layout, pages: Page[]): Figure[] {
   const measure = bodyMeasure(layout);
   const lines = new Map<number, Line[]>(pages.map(({ number }) => [number, []]));
   for (const line of layout.lines) lines.get(line.page)?.push(line);
-  const scenes = pages.flatMap(({ graphics, height, number }) =>
-    graphics ? [sceneOf(graphics, height, lines.get(number) ?? [], layout, measure)] : [],
+  const scenes = pages.flatMap(({ graphics, number }) =>
+    graphics ? [sceneOf(graphics, lines.get(number) ?? [], layout, measure)] : [],
   );
   const usual = usualSide(scenes);
   return scenes.flatMap((scene) => {
@@ -188,13 +186,7 @@ function bodyMeasure({ bodySize, lines }: Layout): number {
  * Sort a page's text into captions, other barriers, and lettering, which is recorded with
  * what else the page paints, and find each picture's captions.
  */
-function sceneOf(
-  graphics: PageGraphics,
-  height: number,
-  lines: Line[],
-  layout: Layout,
-  measure: number,
-): Scene {
+function sceneOf(graphics: PageGraphics, lines: Line[], layout: Layout, measure: number): Scene {
   const { pictures } = graphics;
   const gutter = gutterOf(lines);
   const captions: Caption[] = [];
@@ -237,7 +229,7 @@ function sceneOf(
     );
     return sided.length > 0 ? sided : [captionBeside(box, captions)].flatMap((own) => own ?? []);
   });
-  return { barriers, candidates, graphics, height, labels, lettering };
+  return { barriers, candidates, graphics, labels, lettering };
 }
 
 function labelsOf({ cells, size, y }: Line): Label[] {
@@ -332,12 +324,13 @@ function regionOf(
   extent: Box,
   caption: Caption,
   side: Side,
-  { barriers, height, lettering }: Scene,
+  { barriers, graphics: { page }, lettering }: Scene,
 ): Box {
   const across = side === 'beside' ? extent : around(extent, caption.box);
   const beyond = barriers.filter(({ box }) => shared(box, extent) > 2);
   // A running header or footer is no part of the figure.
-  let top = 0.92 * height;
+  const margin = 0.08 * (page.top - page.bottom);
+  let top = page.top - margin;
   let table = false;
   for (const { box, table: labels } of beyond)
     if (box.bottom >= extent.top - 3 && box.bottom < top) {
@@ -346,7 +339,7 @@ function regionOf(
     }
   if (table) top = clearAbove(extent, lettering);
   const bottom = largest([
-    0.08 * height,
+    page.bottom + margin,
     ...beyond.filter(({ box }) => box.top <= extent.bottom + 3).map(({ box }) => box.top),
   ]);
   return {

@@ -678,6 +678,14 @@ describe('PDF reference entries broken over lines', () => {
     expect((await first('A. J. https://www.cdc.', 'gov/nchs/hus14.pdf. Accessed 2017.'))?.url).toBe(
       'https://www.cdc.gov/nchs/hus14.pdf',
     );
+    for (const after of ['Accessed 12 May 2019.', '(accessed May 2019).', '[cited 2019 May 12]']) {
+      const link = await first('A. J. https://www.who.int/en/', after);
+      expect(link?.url).toBe('https://www.who.int/en/');
+      expect(link?.text).toBe(`A. J. https://www.who.int/en/ ${after}`);
+    }
+    expect((await first('A. J. https://www.who.int/', 'en/news. Accessed 2017.'))?.url).toBe(
+      'https://www.who.int/en/news',
+    );
   });
 
   it('keeps the hyphen of a name or a range and drops one that breaks a word', async () => {
@@ -698,6 +706,13 @@ describe('PDF reference entries broken over lines', () => {
     expect((await first('A. J. 2001. PMID: 15083155'))?.pmid).toBe('15083155');
     expect((await first('A. J. 2001. [Medline: 35914779]'))?.pmid).toBe('35914779');
     expect((await first('A. J. 2001; 15083155.'))?.pmid).toBeUndefined();
+    expect((await first('A. J. Tests in Medline 1966 to 2002.'))?.pmid).toBeUndefined();
+    // eLife breaks one over two lines at any digit.
+    const broken = await first('A. J. 2001. PMID: 2494', '9979');
+    expect(broken).toMatchObject({ pmid: '24949979', text: 'A. J. 2001. PMID: 24949979' });
+    // A number after a whole one is no more of it.
+    expect((await first('A. J. PMID: 15083155', '2001.'))?.pmid).toBe('15083155');
+    expect((await first('A. J. PMID: 678901', '10.1000/xyz'))?.pmid).toBe('678901');
   });
 
   it('reads an entry of many broken addresses in linear time', async () => {

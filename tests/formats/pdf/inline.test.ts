@@ -45,6 +45,18 @@ describe('joinLines', () => {
       'the signal-to-noise ratio',
     ],
     ['a hyphen inside an address', ['at https://a-', 'site.org/x'], 'at https://a-site.org/x'],
+    [
+      'a slash that ends an address',
+      ['at https://a.org/x/', 'and the data'],
+      'at https://a.org/x/ and the data',
+    ],
+    ['a slash inside an address', ['at https://a.org/', 'x/data-2'], 'at https://a.org/x/data-2'],
+    ['an address in brackets', ['(https://a.org/x/', 'tool) runs'], '(https://a.org/x/tool) runs'],
+    [
+      'a repository’s name',
+      ['at https://github.com/lab/', 'Tool and more'],
+      'at https://github.com/lab/Tool and more',
+    ],
     ['a slash', ['in mg/', 'mL of it'], 'in mg/mL of it'],
     ['an en dash', ['the Mann–', 'Whitney test'], 'the Mann–Whitney test'],
     ['an em dash', ['two groups—', 'both small'], 'two groups—both small'],

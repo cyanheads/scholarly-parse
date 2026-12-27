@@ -249,6 +249,25 @@ describe('a first-page margin column', () => {
     });
   });
 
+  it.each([8, 9, 9.5])(
+    'leaves a structured abstract’s labels beside their parts, both set at %s pt',
+    (size) => {
+      const labels = ['Background', 'Objective:', 'METHODS', 'Results', 'Keywords'];
+      const abstract = labels.flatMap((label, i) => [
+        run(label, 60, 660 - 30 * i, { italic: true, size, width: 50 }),
+        ...lines(`Part ${i + 1}, line`, [140, 560], { count: 2, size, top: 660 - 30 * i }),
+      ]);
+      const text = lines('Text line', [60, 560], { count: 20, size: 10.5, top: 480 });
+      const read = layout([page(1, [...abstract, ...text])]).lines;
+      expect(read.slice(0, 10).map((line) => [line.column, line.text])).toEqual(
+        labels.flatMap((label, i) => [
+          [0, `${label} Part ${i + 1}, line 1`],
+          [0, `Part ${i + 1}, line 2`],
+        ]),
+      );
+    },
+  );
+
   it('seeks the edge in time linear in a page of cells', async () => {
     // Every prose-wide cell starts at an x of its own within the band an edge may lie in, so
     // each is a candidate edge; the text is too short for the gutter search to count it.

@@ -20,8 +20,8 @@ export type HiddenTest = (fontName: string, area: Box) => boolean;
 
 /**
  * Distinct clips a font is judged by; one set under more could show anywhere, and its text is
- * kept. It bounds the checks a crafted page of many clips and many runs can ask for (the
- * densest of 4,700 pages of papers sets a font under 149).
+ * kept. It bounds the checks per run (the densest of 4,700 pages of papers sets a font under
+ * 149).
  */
 const MAX_CLIPS = 500;
 

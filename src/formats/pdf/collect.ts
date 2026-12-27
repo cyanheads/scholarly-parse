@@ -8,7 +8,8 @@ import { kindFromTitle } from '../../model/section-kinds.js';
 import type { NoteLines } from './footnotes.js';
 import { type Opening, openingOf, type TextSizes, unheadedText } from './front-matter.js';
 import { joinLines, trimCells } from './inline.js';
-import { type Layout, type Line, pageTextSizes } from './layout.js';
+import { type Layout, type Line, MARGIN_COLUMN, pageTextSizes } from './layout.js';
+import type { PrintedWords } from './line-breaks.js';
 import { headingOf, isPanelLabel, styleOf, words } from './lines.js';
 import { runningLines } from './reference-list.js';
 import { abstractLabel, backMatterLabel, headingMarkdown, runInHeading } from './run-in-labels.js';
@@ -225,13 +226,28 @@ function walk(
     placeSection(section, out.roots, stack);
   };
 
+  // Read the keyword list the line `at` opens, and return how many lines it holds: 0 where it
+  // opens none, or one was read before.
+  const readKeywords = (at: number): number => {
+    const line = lines[at] as Line;
+    const label = KEYWORDS_LINE.exec(line.text)?.[0];
+    if (label === undefined || out.keywords.length > 0) return 0;
+    const list = keywordLines(lines, at, sizeAt(line));
+    out.keywords = keywordsOf(list, label, layout.printed);
+    return list.length;
+  };
+
   // Lines set above the title (a journal banner, the article type) are never the article's own.
+  // A margin column is read there too, and only its keywords are.
   let beforeTitle = title.size > 0;
   for (let i = 0; i < lines.length; i++) {
     current = i;
     const line = lines[i] as Line;
     if (title.has(line)) beforeTitle = false;
-    if (beforeTitle || title.has(line)) continue;
+    if (beforeTitle || title.has(line)) {
+      if (line.column === MARGIN_COLUMN) i += Math.max(0, readKeywords(i) - 1);
+      continue;
+    }
     if (line === opening?.body) startBody();
     if (i === listStart) {
       startBody();
@@ -246,17 +262,9 @@ function walk(
       continue;
     }
 
-    const keywords = KEYWORDS_LINE.exec(line.text);
-    if (keywords && out.keywords.length === 0 && !out.references && line.page <= 2) {
-      const list = keywordLines(lines, i, sizeAt(line));
-      i += list.length - 1;
-      out.keywords = joinLines(
-        [line.text.slice(keywords[0].length), ...list.slice(1).map((l) => l.text)],
-        layout.printed,
-      )
-        .split(/\s*[;,·•]\s*/)
-        .map((keyword) => keyword.replace(/\.$/, '').trim())
-        .filter(Boolean);
+    const keywordCount = !out.references && line.page <= 2 ? readKeywords(i) : 0;
+    if (keywordCount > 0) {
+      i += keywordCount - 1;
       adoptUnlabeled();
       if (state === 'abstract') state = 'front';
       continue;
@@ -409,6 +417,20 @@ function walk(
   out.unlabeled ||= out.abstract.length === 0;
   out.roots = nestParts(rejoinParts(out.roots, out.references), out.references);
   return out;
+}
+
+/**
+ * The keywords in a list's lines, the first of which opens with `label`: parted by the marks
+ * between them, or by lines in a margin column that sets one under another below the label
+ * with no mark (Elsevier).
+ */
+function keywordsOf(list: Line[], label: string, printed: PrintedWords): string[] {
+  const [first = '', ...rest] = list.map((line) => line.text);
+  const opening = first.slice(label.length);
+  const isStacked =
+    list[0]?.column === MARGIN_COLUMN && !opening && !rest.some((text) => /[;·•]|,$/.test(text));
+  const keywords = isStacked ? rest : joinLines([opening, ...rest], printed).split(/\s*[;,·•]\s*/);
+  return keywords.map((keyword) => keyword.replace(/\.$/, '').trim()).filter(Boolean);
 }
 
 /** The lines of the keyword list opening at `lines[at]`: it runs on until it ends with a full stop or a gap. */

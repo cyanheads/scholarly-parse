@@ -66,8 +66,8 @@ function addresses(
   for (const box of boxes) painted.add(box);
   const pictures = images.map(({ number, visible }) => ({ box: visible, number }));
   const page: Page = {
-    graphics: { painted, pictures, unread },
-    height: whole.top,
+    graphics: { page: whole, painted, pictures, unread },
+    height: whole.top - whole.bottom,
     number: 1,
     runs: [],
     width: whole.right,
@@ -116,6 +116,17 @@ describe('figureAddresses', () => {
     const curves = [{ bottom: 400, left: 80, right: 380, top: 660 }];
     expect(addresses(inset, [...text, caption], curves)).toEqual({});
     expect(addresses(inset, [...text, caption])).toEqual({ 'Figure 1': ['#page=1&image=1'] });
+  });
+
+  it('looks as far up a page whose box does not start at 0', () => {
+    const whole = { bottom: 120, left: 0, right: 600, top: 920 };
+    const under = [line('Figure 1. The apparatus.', 620), line(PROSE, 500), line(PROSE, 488)];
+    const photo = [image(1, [100, 640, 500, 730])];
+    const plot = [{ bottom: 760, left: 100, right: 500, top: 850 }];
+    expect(addresses(photo, under, plot, [], whole)).toEqual({});
+    // The running head above it is no part of the figure.
+    const head = [{ bottom: 870, left: 100, right: 500, top: 910 }];
+    expect(addresses(photo, under, head, [], whole)).toEqual({ 'Figure 1': ['#page=1&image=1'] });
   });
 
   it('does not count the frame around a picture as more of the figure', () => {
@@ -361,6 +372,45 @@ describe('paintedImages', () => {
     ]);
     // Masked, faded, blended, slanted, and in a layer: each may show, and the rest do not.
     expect(unread).toHaveLength(5);
+  });
+
+  it('leaves out an image in a group the page fades, masks, or blends, whatever the group sets', () => {
+    const plain: Op = [OPS.setGState, [Object.entries({ BM: 'source-over', SMask: false, ca: 1 })]];
+    const form = (content: Op[]): Op[] => [
+      [OPS.paintFormXObjectBegin, [null, null]],
+      plain,
+      ...content,
+      [OPS.paintFormXObjectEnd, []],
+    ];
+    const group = (content: Op[]): Op[] => [
+      [OPS.beginGroup, [{ bbox: null, smask: null }]],
+      ...form(content),
+      [OPS.endGroup, [{}]],
+    ];
+    const under = (key: string, value: unknown, content: Op[]): Op[] => [
+      [OPS.save, []],
+      [OPS.setGState, [[[key, value]]]],
+      ...content,
+      [OPS.restore, []],
+    ];
+    const left = [
+      under('ca', 0.3, group(drawn('faded'))),
+      under('SMask', true, group(drawn('masked'))),
+      under('BM', 'multiply', group(group(drawn('blended')))),
+    ];
+    const shown = [
+      group(drawn('in a plain group')),
+      // A form that is no group is painted piece by piece, each as its own state says.
+      under('ca', 0.3, form(drawn('in a form'))),
+      drawn('after'),
+    ];
+    const { images, unread } = paintedImages(listOf([...left, ...shown].flat()), OPS, PAGE);
+    expect(images.map(({ objectId }) => objectId)).toEqual([
+      'in a plain group',
+      'in a form',
+      'after',
+    ]);
+    expect(unread).toHaveLength(3);
   });
 
   it('does not number an image mask or a small inline image, but says where it shows', () => {

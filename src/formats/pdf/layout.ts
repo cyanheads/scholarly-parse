@@ -55,7 +55,7 @@ const CONTINUED_NOTICE =
   /^\(?(?:(?:(?:Table|Figure|Fig\.?) \S+ )?continue[sd] (?:on|from) (?:the )?(?:next|previous) page|continued)\)?\.?$/i;
 
 /** The column index of a first page's margin column: a sidebar beside the abstract. */
-const MARGIN_COLUMN = -2;
+export const MARGIN_COLUMN = -2;
 
 /** How far, in points, a margin column's superscripts and subscripts can sit off its first and last baselines. */
 const SHIFT = 4;

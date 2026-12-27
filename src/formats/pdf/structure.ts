@@ -91,7 +91,8 @@ export function structure(layout: Layout, ctx: PdfContext): PdfStructure {
  * A section's lines as the parts to read apart, each with the size its running text is set
  * in. Where a section holds prose at the body's size, that size is the body's up to its last
  * such line, so a short section that is mostly a table in small type is not read at the
- * table's size. Prose set smaller after it (back matter, methods) is read at its own.
+ * table's size. Prose set smaller after it (back matter, methods) is read at its own, up to
+ * the first caption: a float and what follows it are read at the body's.
  */
 function partsBySize(lines: Line[], bodySize: number): { lines: Line[]; size: number }[] {
   const isProse = (some: Line[]) =>
@@ -102,16 +103,17 @@ function partsBySize(lines: Line[], bodySize: number): { lines: Line[]; size: nu
   if (!lines.some((line) => atBodySize(line) && isProse([line])))
     return [{ lines, size: ownSize(lines) }];
   const end = lines.findLastIndex(atBodySize) + 1;
-  const rest = lines.slice(end);
+  const caption = lines.findIndex((line, at) => at >= end && line.caption);
+  const floats = caption < 0 ? lines.length : caption;
+  const rest = lines.slice(end, floats);
   // A table whose header is set at the body's size goes on after it: its rows are no prose. An
   // interview's line numbers and speakers stand apart too, but on fewer than half its lines.
-  const inTable =
-    rest.some((line) => line.caption) ||
-    2 * rest.filter((line) => line.cells.length > 1).length > rest.length;
+  const inTable = 2 * rest.filter((line) => line.cells.length > 1).length > rest.length;
   if (rest.length < 2 || inTable || !isProse(rest)) return [{ lines, size: bodySize }];
   return [
     { lines: lines.slice(0, end), size: bodySize },
     { lines: rest, size: ownSize(rest) },
+    { lines: lines.slice(floats), size: bodySize },
   ];
 }
 

@@ -87,6 +87,8 @@ describe('fontFace', () => {
         ...['HelveticaNeueLTStd-Md', 'HelveticaNeueLTStd-MdEx', 'Gotham-Medium'],
         ...['ArnoPro-Smbd', 'ArnoPro-SmbdSubhead', 'MyriadPro-Semibold2', 'MuseoSans-700'],
         ...['AdvOT83f7eb24.B', 'AdvOT83f7eb24.B+fb', 'AdvOpti-B', 'Advt93-b', 'OpenSans-Extrabold'],
+        // Medium in the family's part of the name.
+        ...['GothamMedium', 'FormataMedium', 'MetaPlusMedium-Roman'],
       ];
       expect(misread(bold, { bold: true })).toEqual([]);
       const italic = [

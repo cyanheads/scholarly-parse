@@ -46,7 +46,7 @@ export function printedWords(texts: Iterable<string>): PrintedWords {
  * In 300 papers beside their JATS, a hyphen between lower-case letters broke a word 11 times
  * in 12. One in a compound the paper also prints inside a line, and never prints as one word,
  * was the compound's own every time (894). A hyphen beside a capital or a digit, a dash, and a
- * slash stay as printed.
+ * slash stay as printed, but for a web address that ends in its slash.
  */
 export function breakAfter(
   before: string,
@@ -55,6 +55,9 @@ export function breakAfter(
 ): Closing {
   const next = /^[\p{L}\p{N}]+/u.exec(after)?.[0];
   if (!next || !CLOSING_MARK.test(before.slice(-3))) return 'space';
+  const tail = before.slice(before.lastIndexOf(' ') + 1);
+  const inAddress = ADDRESS.test(tail);
+  if (inAddress && tail.endsWith('/') && !goesOnPastSlash(tail, after)) return 'space';
   if (/[–—/]$/.test(before)) return 'close';
   const word = wordBefore(before, before.length - 1);
   // Two numbers are no word broken: `steps 1-` and `2`, in a paper that prints 12.
@@ -64,8 +67,21 @@ export function breakAfter(
   if (whole && !compound) return 'drop';
   if (AFTER_SUSPENDED.test(after)) return 'space';
   if ((compound && !whole) || INSIDE_COMPOUND.test(after)) return 'close';
-  if (ADDRESS.test(before.slice(before.lastIndexOf(' ') + 1))) return 'close';
+  if (inAddress) return 'close';
   return /\p{Ll}$/u.test(word) && /^\p{Ll}/u.test(next) ? 'drop' : 'close';
+}
+
+/**
+ * Whether an address broken off at a slash goes on in `after`: in a word with a mark or a
+ * digit of an address in it, in one that closes the bracket the address opened in, or in
+ * the repository's name on GitHub.
+ */
+function goesOnPastSlash(tail: string, after: string): boolean {
+  return (
+    /^\S*[-\d/._]/.test(after) ||
+    (/^[([]/.test(tail) && /^[^\s([]*[)\]]/.test(after)) ||
+    /\bgithub\.com\/[^/]+\/$/i.test(tail)
+  );
 }
 
 /** The letters and digits that end at `end`, read backwards, so a long text costs no more than its last word. */

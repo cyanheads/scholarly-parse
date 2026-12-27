@@ -1,7 +1,7 @@
 /**
  * @fileoverview A reference entry's lines joined into its text. A list is set in narrow
- * lines, so its DOIs and links break over them, at a mark that belongs to the address, and
- * so do names and page ranges, at a hyphen that belongs to them.
+ * lines, so its DOIs and links break over them, at a mark that belongs to the address, its
+ * PubMed IDs at any digit, and names and page ranges at a hyphen that belongs to them.
  * @module src/formats/pdf/reference-text
  */
 import { appendLine, joinLines, lineMarkdown } from './inline.js';
@@ -14,8 +14,20 @@ const BREAK_AFTER = /[-/_:=&?%#(]$/;
 /** What an address goes on with after a full stop: a word with a digit or slash in it, or one letter. */
 const GOES_ON = /^(?:\d|\p{L}[^\s[]*[\d/]|\p{Ll}(?:[.,)]|$))/u;
 
-/** An identifier's label, which starts a new word whatever comes before it. */
-const LABEL = /^(?:PMC?ID|doi:|https?:)/i;
+/** What starts a new word whatever comes before it: an identifier's label, or a note of when a page was read. */
+const LABEL =
+  /^(?:PMC?ID|doi:|https?:|\[|\(?(?:accessed|available|cited|last|retrieved|updated)\b)/i;
+
+/** A line ending in the first digits of a PubMed ID, which has eight at most, and the rest opening the next. */
+const PMID_HEAD = /\b(?:PMID:?|Medline:)\s*(\d{1,7})$/i;
+const PMID_REST = /^(\d{1,7})[\].,;]?$/;
+
+/** Whether the line `before` breaks off in a PubMed ID that `head`, the next line's first word, finishes. */
+function pmidGoesOn(before: string, head: string): boolean {
+  const [, start] = PMID_HEAD.exec(before) ?? [];
+  const [, rest] = PMID_REST.exec(head) ?? [];
+  return start !== undefined && rest !== undefined && start.length + rest.length <= 8;
+}
 
 /** Whether an address ending a line with `tail` goes on in `head`, the next line's first word. */
 function addressGoesOn(tail: string, head: string): boolean {
@@ -37,8 +49,9 @@ export function entryText(lines: Line[], printed: PrintedWords): { plain: string
     const own = line.text;
     const tail = before.slice(before.lastIndexOf(' ') + 1);
     const [head = ''] = own.split(' ', 1);
-    const goesOn: boolean = address && addressGoesOn(tail, head);
-    const closing = goesOn ? 'close' : breakAfter(tail, own, printed);
+    const goesOn: boolean = address ? addressGoesOn(tail, head) : pmidGoesOn(before, head);
+    // An address that ends its line ends there whatever mark it ends in: `https://a.org/en/`.
+    const closing = goesOn ? 'close' : address ? 'space' : breakAfter(tail, own, printed);
     appendLine(plain, own, closing);
     appendLine(marked, lineMarkdown(line), closing);
     address = ADDRESS.test(own.slice(own.lastIndexOf(' ') + 1)) || (goesOn && !own.includes(' '));

@@ -100,28 +100,41 @@ export function nestParts(roots: RawSection[], references?: RawSection): RawSect
  */
 export function rejoinParts(roots: RawSection[], references?: RawSection): RawSection[] {
   const top: RawSection[] = [];
+  // Where the last section of each level stands.
+  const lastAt = new Map(roots.map((raw, at) => [levelOf(raw), at]));
+  // The last section that is no back matter, and that section once back matter set inside it ends it.
+  let before: RawSection | undefined;
   let cut: RawSection | undefined;
   for (const [at, raw] of roots.entries()) {
     if (isBackMatter(raw)) {
-      const before = top.findLast((section) => !isBackMatter(section));
       if (before && raw.title && ranksAbove(before, raw)) cut = before;
     } else if (
       cut &&
       raw !== references &&
       ranksAbove(cut, raw) &&
-      roots.slice(at + 1).some((later) => isLevel(later, cut as RawSection))
+      (lastAt.get(levelOf(cut)) as number) > at
     ) {
       cut.sections.push(raw);
       continue;
-    } else cut = undefined;
+    } else {
+      before = raw;
+      cut = undefined;
+    }
     top.push(raw);
   }
   return top;
 }
 
-/** Whether neither of two headings ranks above the other, by number or by style. */
+/**
+ * A heading's number depth and style as one key, the same for two headings neither of which
+ * ranks above the other: sizes are whole half points, so {@link outranks} parts any two that differ.
+ */
+function levelOf({ depth, style }: RawSection): string {
+  return [depth, style.size, style.bold, style.italic, !!style.runIn, style.upper].join();
+}
+
 function isLevel(a: RawSection, b: RawSection): boolean {
-  return a.depth === b.depth && !outranks(a.style, b.style) && !outranks(b.style, a.style);
+  return levelOf(a) === levelOf(b);
 }
 
 /** Whether a section ranks above another: by number where both have one, else by style. */

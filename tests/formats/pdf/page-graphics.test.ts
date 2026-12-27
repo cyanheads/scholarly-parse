@@ -126,7 +126,7 @@ describe('malformed graphics', () => {
     if (!result.ok) throw new Error(result.error.message);
     const { warnings } = result.document.diagnostics;
     expect(warnings.filter(({ code }) => code === 'truncated-input')).toEqual([]);
-    return toMarkdown(result.document).replace(/^!\[.*\n+/gm, '');
+    return toMarkdown(result.document);
   };
   const drawn = (draw: string, spec: Partial<PdfSpec> = {}) =>
     markdown({ ...spec, pages: [{ draw: `q ${draw} Q ${PICTURE}`, text: TEXT }] });

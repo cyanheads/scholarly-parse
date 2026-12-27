@@ -20,9 +20,10 @@ import { type PlacedCell, rowStarts } from './row-starts.js';
 export const SMALL = 0.85;
 
 /**
- * Each table caption's rows, and the note under them: the lines under it ({@link rowsUnder}), or, for a caption set
- * below its table, the lines before it ({@link rowsAbove}). `captions` holds each caption's
- * lines by its first; `textSize` is the size the running text is set in.
+ * Each table caption's rows and note. The rows are the lines under the caption, with the
+ * note under them ({@link rowsUnder}), or, for a caption set below its table, the lines
+ * before it ({@link rowsAbove}). `captions` holds each caption's lines by its first;
+ * `textSize` is the size the running text is set in.
  */
 export function tableRows(
   lines: Line[],

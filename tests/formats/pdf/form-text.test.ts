@@ -154,8 +154,7 @@ describe('hiddenFormText', () => {
     expect(test(boxes(501))).toBeUndefined();
   });
 
-  it('judges a page of hidden runs under as many clips in linear time', async () => {
-    // Each font is set under as many clips as it is judged by, and none of them shows its runs.
+  it('judges a page’s runs in time linear in them', async () => {
     const font = (i: number) => `F${Math.floor(i / 500)}`;
     await expectLinear(
       (n) =>
