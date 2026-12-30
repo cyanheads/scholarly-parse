@@ -741,6 +741,57 @@ b <- 2</pre><figcaption><span class="ltx_tag">Figure 1: </span>A pass.</figcapti
       ]);
     });
 
+    it('reads a table or a figure set in a float’s frame once', async () => {
+      const tabular =
+        '<table class="ltx_tabular"><tbody><tr><td class="ltx_td">a</td></tr></tbody></table>';
+      const caption = (label: string) =>
+        `<figcaption><span class="ltx_tag">${label}: </span>Cap.</figcaption>`;
+      const float = (kind: string, label: string, content: string) =>
+        `<figure class="ltx_${kind}">${content}${caption(label)}</figure>`;
+      const bodyOf = async (content: string) => blocks((await parse(page(content))).body);
+      const framed = (content: string) => drawing('pic1', piece(minipage(content)));
+      const box = (...inside: Block[]) => ({
+        blocks: inside,
+        id: 'pic1',
+        sections: [],
+        type: 'box',
+      });
+      const says: Block = { text: 'Say:', type: 'paragraph' };
+      const rows = { headerRows: 0, rows: [['a']], type: 'table' as const };
+
+      expect(await bodyOf(float('figure', 'Figure 1', framed(spanPara('Say:') + tabular)))).toEqual(
+        [{ caption: 'Cap.', label: 'Figure 1', type: 'figure' }, box(says, rows)],
+      );
+      const inner = float('figure', '(a)', '<img src="a.png">');
+      expect(await bodyOf(float('figure', 'Figure 2', framed(spanPara('Say:') + inner)))).toEqual([
+        { caption: 'Cap.', label: 'Figure 2', type: 'figure' },
+        box(says, { caption: 'Cap.', href: 'a.png', label: '(a)', type: 'figure' }),
+      ]);
+      // The frame of a table float is drawn around its table, which the caption names.
+      const named = { ...rows, caption: 'Cap.', label: 'Table 1' };
+      expect(await bodyOf(float('table', 'Table 1', framed(tabular)))).toEqual([named]);
+      expect(await bodyOf(float('table', 'Table 1', framed(spanPara('Say:') + tabular)))).toEqual([
+        named,
+        box(says),
+      ]);
+      // A diagram's nodes can be tabulars, to break their lines.
+      expect(
+        await bodyOf(float('figure', 'Figure 3', drawing('pic1', piece(tabular).repeat(5)))),
+      ).toEqual([{ caption: 'Cap.', label: 'Figure 3', type: 'figure' }]);
+    });
+
+    it('keeps the words of a drawing with one piece of text in a figure', async () => {
+      const document = await parse(
+        page(
+          `<figure class="ltx_figure">${drawing('pic1', piece('You are a judge.'))}<figcaption>A prompt.</figcaption></figure>`,
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'A prompt.', type: 'figure' },
+        { text: 'You are a judge.', type: 'paragraph' },
+      ]);
+    });
+
     it('leaves a diagram out with a warning, its thumbnails no pictures of the figure (#129)', async () => {
       // 2607.26304v1: a TikZ figure with four small images set in it.
       const document = await parse(
@@ -826,6 +877,22 @@ b <- 2</pre><figcaption><span class="ltx_tag">Figure 1: </span>A pass.</figcapti
         read('T1', 'Table 1', 'a'),
         { caption: 'Fig.', href: 'a.png', id: 'F2', label: 'Figure 2', type: 'figure' },
       ]);
+    });
+
+    it('names the table beside it in a float whose own caption heads them all', async () => {
+      const parts =
+        captionOnly('T5a', '(a)') + tabular('a') + captionOnly('T5b', '(b)') + tabular('b');
+      expect(await bodyOf(captionOnly('T5', 'Table 5', parts))).toEqual([
+        { text: '**Table 5.** Cap.', type: 'paragraph' },
+        read('T5a', '(a)', 'a'),
+        read('T5b', '(b)', 'b'),
+      ]);
+      // The float's caption is that of the table no other one names.
+      expect(
+        await bodyOf(
+          captionOnly('T1', 'Table 1', tabular('a') + tabular('b') + captionOnly('T2', 'Table 2')),
+        ),
+      ).toEqual([read('T1', 'Table 1', 'a'), read('T2', 'Table 2', 'b')]);
     });
 
     it('stays a table with no rows where none is beside it, and warns', async () => {

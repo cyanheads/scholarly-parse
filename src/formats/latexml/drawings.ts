@@ -59,7 +59,11 @@ export function textInLine(svg: Element): Element[] | undefined {
 }
 
 /** Whether an element between `node` and `root`, which holds it, passes `test`. */
-function isWithin(node: Element, root: Element, test: (around: Element) => boolean): boolean {
+export function isWithin(
+  node: Element,
+  root: Element,
+  test: (around: Element) => boolean,
+): boolean {
   for (let at = node.parentElement; at && at !== root; at = at.parentElement)
     if (test(at)) return true;
   return false;

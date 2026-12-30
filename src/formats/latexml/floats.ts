@@ -28,8 +28,10 @@ import {
   type FlowReader,
   framedBox,
   framedText,
+  hasContent,
   isDrawn,
   isInCell,
+  isWithin,
   textInLine,
   warnDrawing,
 } from './drawings.js';
@@ -42,12 +44,13 @@ import { inlineRun, inlineText } from './inline.js';
  */
 const FLOAT_CLASSES = ['ltx_figure', 'ltx_table', 'ltx_float'];
 
+/** Whether an element is a float by its tag or its class. */
+function isMarkedFloat(element: Element): boolean {
+  return tagOf(element) === 'figure' || FLOAT_CLASSES.some((name) => hasClass(element, name));
+}
+
 export function isFloat(element: Element): boolean {
-  return (
-    tagOf(element) === 'figure' ||
-    FLOAT_CLASSES.some((name) => hasClass(element, name)) ||
-    isCaptionedPicture(element)
-  );
+  return isMarkedFloat(element) || isCaptionedPicture(element);
 }
 
 /** A float's caption: `<figcaption>`, or the `ltx_caption` span of a float written as a span. */
@@ -126,14 +129,25 @@ function picturesOf(graphics: readonly Element[], ctx: LatexmlContext): Picture[
   });
 }
 
-/** Top-level tabulars in a figure: those not nested inside another tabular. */
-function topTabulars(figure: Element): Element[] {
-  return Array.from(figure.querySelectorAll('.ltx_tabular')).filter(
+/**
+ * The tabulars a float sets, but for one nested in another. One in a drawing is read with the
+ * frame it stands in, or left out with the diagram, unless a table float sets no other: then
+ * the frame is drawn around the float's table.
+ */
+function tabularsOf(float: Element): Element[] {
+  const top = Array.from(float.querySelectorAll('.ltx_tabular')).filter(
     (tabular) => !tabular.parentElement?.closest('.ltx_tabular'),
   );
+  const own = top.filter((tabular) => !isDrawn(tabular, float));
+  if (own.length > 0 || !isTableFloat(float)) return own;
+  const frames = new Set(drawingsIn(float).filter(framedText));
+  return top.filter((tabular) => {
+    const drawing = tabular.closest('svg');
+    return drawing && frames.has(drawing) && !isWithin(tabular, float, isMarkedFloat);
+  });
 }
 
-/** The panels of a float: every `<figure>` inside it, at any depth, in document order. */
+/** The panels of a float: every `<figure>` inside it but those in a drawing, at any depth, in document order. */
 interface Panels {
   /** The panels with a caption of their own. */
   captioned: ReadonlySet<Element>;
@@ -145,7 +159,9 @@ interface Panels {
 }
 
 function panelsOf(float: Element): Panels {
-  const list = Array.from(float.querySelectorAll('figure'));
+  const list = Array.from(float.querySelectorAll('figure')).filter(
+    (panel) => !isDrawn(panel, float),
+  );
   const captioned = new Set(list.filter((panel) => childWhere(panel, isCaption)));
   const owners = new Map([[float, float]]);
   const panelOf = (element: Element) => {
@@ -198,7 +214,7 @@ export function floatBlocks(float: Element, ctx: LatexmlContext, readFlow: FlowR
     graphics,
     panels: panelsOf(float),
     readFlow,
-    tabulars: topTabulars(float),
+    tabulars: tabularsOf(float),
   };
   const isTable = graphics.length + drawings.length === 0 || isTableFloat(float);
   return content.tabulars.length > 0 && isTable
@@ -209,7 +225,8 @@ export function floatBlocks(float: Element, ctx: LatexmlContext, readFlow: FlowR
 /**
  * A table float: its tabulars, named by its caption when that covers them all, else by the
  * captions of the panels around them, with the float's own heading them. A captioned panel
- * beside them that holds no tabular is a figure, or the caption of the tabular next to it.
+ * beside them that holds no tabular is a figure, or the caption of the tabular next to it:
+ * with one for each tabular, the float's own covers none.
  */
 function tableBlocks(
   float: Element,
@@ -222,7 +239,8 @@ function tableBlocks(
   const beside = new Set(
     list.filter((panel) => captioned.has(panel) && !owners.has(panel) && !isInCell(panel, float)),
   );
-  const coversAll = owners.size === 1 && owners.has(float);
+  const apart = [...beside].filter(isTableCaption).length;
+  const coversAll = owners.size === 1 && owners.has(float) && apart < tabulars.length;
   const blocks: Block[] = coversAll ? [] : captionHead(float, ctx);
   /** What a caption already written belongs to. */
   const named = new Set(coversAll ? [] : [float]);
@@ -233,6 +251,8 @@ function tableBlocks(
       const name = named.has(owner) ? {} : namedBy(owner, ctx);
       named.add(owner);
       addBlocks(blocks, [table(element, ctx, name)], ctx);
+      // The frame around it is read below for the prose in it, which it is no part of.
+      if (isDrawn(element, float)) element.remove();
     } else if (beside.has(element)) {
       const shown = pictures.get(element);
       addBlocks(
@@ -242,16 +262,19 @@ function tableBlocks(
       );
     }
   }
-  append(blocks, drawnBlocks(drawings, readFlow, ctx));
+  append(blocks, drawnBlocks(drawings.filter(hasContent), readFlow, ctx));
   return blocks;
+}
+
+/** Whether a captioned float is a table's caption set apart from its rows: the source calls it a table, and it shows nothing. */
+function isTableCaption(float: Element): boolean {
+  return isTableFloat(float) && drawingsIn(float).length + graphicsIn(float).length === 0;
 }
 
 /** A float or captioned panel that shows nothing: a figure of its name, or a table waiting for its rows. */
 function captionAlone(float: Element, ctx: LatexmlContext): Block[] {
   const named = namedBy(float, ctx);
-  if (!named.label && !named.caption) return [figure(named)];
-  if (!isTableFloat(float) || drawingsIn(float).length + graphicsIn(float).length > 0)
-    return [figure(named)];
+  if ((!named.label && !named.caption) || !isTableCaption(float)) return [figure(named)];
   const alone: TableBlock = {
     type: 'table',
     ...named,
@@ -269,10 +292,11 @@ function drawnBlocks(
   readFlow: FlowReader,
   ctx: LatexmlContext,
 ): Block[] {
-  return drawings.flatMap((svg) => {
+  return drawings.flatMap((svg): Block[] => {
     if (framedText(svg)) return [framedBox(svg, ctx, readFlow)];
-    if (!textInLine(svg)) warnDrawing(svg, ctx);
-    return [];
+    const words = textInLine(svg);
+    if (!words) warnDrawing(svg, ctx);
+    return (words ?? []).flatMap((piece) => readFlow(childNodes(piece), ctx));
   });
 }
 
@@ -314,10 +338,11 @@ function pictureBlocks(
 
   const parts: Block[] = [];
   const own = new Set(tabularsBy.get(float));
+  const inside = new Set(list);
   const inOrder = own.size > 0 ? float.querySelectorAll('figure, .ltx_tabular') : list;
   for (const element of Array.from(inOrder)) {
     if (own.has(element)) addBlocks(parts, besidePictures([element]), ctx);
-    else if (tagOf(element) === 'figure')
+    else if (inside.has(element))
       addBlocks(parts, [...panelBlocks(element), ...drawn(element)], ctx);
   }
   const shown = pictures.get(float);
