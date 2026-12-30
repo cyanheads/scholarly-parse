@@ -40,19 +40,19 @@ describe('PaintedCells', () => {
 
   it('takes a cell for every six points of an ordinary page', () => {
     // 102 by 132 cells, and the row and column that close them.
-    expect(new PaintedCells(page(612, 792)).size).toBe(103 * 133);
+    expect(new PaintedCells({ height: 792, width: 612 }).size).toBe(103 * 133);
   });
 
   it('takes no more than 512 cells a side, whatever size a page says it is', () => {
     const sizes = [3_370, 14_400, 1e9, 1e300, Number.POSITIVE_INFINITY];
     for (const right of [1, ...sizes])
       for (const top of [1, ...sizes])
-        expect(new PaintedCells(page(right, top)).size).toBeLessThanOrEqual(513 * 513);
+        expect(new PaintedCells({ height: top, width: right }).size).toBeLessThanOrEqual(513 * 513);
   });
 
   it('measures the same share of a page whatever the size of its cells', () => {
     for (const side of [600, 60_000]) {
-      const cells = new PaintedCells(page(side, side));
+      const cells = new PaintedCells({ height: side, width: side });
       const whole = page(side, side);
       cells.add({ bottom: 0, left: 0, right: side / 2, top: side / 100 });
       const { beyond, near } = cells.besides([], { near: whole, within: whole });

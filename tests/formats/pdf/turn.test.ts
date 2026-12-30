@@ -71,6 +71,7 @@ describe('upright', () => {
 
   it('sets a run turned any way upright, at its distance from the page’s own edges', () => {
     // 30 pt from the edge the text runs from, and 50 pt above the edge at its foot.
+    expect(at(0, 40, 70)).toEqual([10, 0, 0, 10, 30, 50]);
     expect(at(90, 560, 50)).toEqual([10, 0, 0, 10, 30, 50]);
     expect(at(180, 580, 770)).toEqual([10, 0, 0, 10, 30, 50]);
     expect(at(270, 60, 790)).toEqual([10, 0, 0, 10, 30, 50]);
@@ -81,10 +82,6 @@ describe('upright', () => {
     expect(upright(90, view)).toMatchObject({ height: 600, width: 800 });
     expect(upright(180, view)).toMatchObject({ height: 800, width: 600 });
     expect(upright(270, view)).toMatchObject({ height: 600, width: 800 });
-  });
-
-  it('leaves an upright page’s coordinates alone', () => {
-    expect(at(0, 72, 700)).toEqual([10, 0, 0, 10, 72, 700]);
   });
 
   it('maps a box, such as a picture’s, by the same matrix', () => {

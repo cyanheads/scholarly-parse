@@ -1304,6 +1304,53 @@ describe('parsePdf', () => {
     });
   });
 
+  it('reads a page the same wherever its box starts (#127)', async () => {
+    const opening: TextSpec[] = [
+      { font: 'bold', size: 20, text: 'A study of where a page starts', x: 72, y: 710 },
+      { font: 'bold', size: 12, text: '1 Introduction', x: 72, y: 680 },
+    ];
+    const column = (x: number, at: number): TextSpec[] =>
+      paragraph(
+        Array.from({ length: 24 }, (_, i) => `Line ${at + i} of the text in its column here`),
+        { x, y: 660 },
+      );
+    const paper = (corner?: [number, number]) =>
+      buildPdf({
+        images: { Dot: { data: [200, 30, 30], height: 1, width: 1 } },
+        pages: [1, 2, 3, 4].map((page) => ({
+          // A picture cut to its frame, over its caption.
+          draw: page === 2 ? 'q 72 240 230 140 re W n 300 0 0 200 60 200 cm /Dot Do Q' : '',
+          text: [
+            ...furniture(page),
+            ...(page === 1 ? opening : []),
+            ...column(72, 100 * page),
+            ...column(320, 100 * page + 50),
+            ...(page === 2 ? [{ text: 'Figure 1. A dot, drawn large.', x: 72, y: 220 }] : []),
+            // Set close to the foot of every page, and no footer.
+            { text: 'Each group was weighed at the end of its week.', x: 72, y: 100 },
+          ],
+        })),
+        ...(corner && { corner }),
+      });
+    const read = async (corner?: [number, number]) => {
+      const result = await parsePdf(paper(corner), { baseUrl: 'https://a.co/p.pdf' });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.document;
+    };
+    const document = await read();
+    const markdown = toMarkdown(document);
+    expect(markdown).not.toContain('Journal of Tests');
+    expect(markdown.match(/weighed at the end/g)).toHaveLength(4);
+    expect(markdown).toContain('![Figure 1](https://a.co/p.pdf#page=2&image=1)');
+    for (const corner of [
+      [0, 60],
+      [0, -60],
+      [-150, 0],
+      [90, 40],
+    ] as [number, number][])
+      expect(await read(corner), String(corner)).toEqual(document);
+  });
+
   it('reports what it cannot read', async () => {
     const reason = async (bytes: Uint8Array, options = {}) => {
       const result = await parsePdf(bytes, options);

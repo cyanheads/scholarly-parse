@@ -17,7 +17,7 @@ import { type Box, type Matrix, mapBox, multiply, type OperatorList } from './op
 import { MAX_IMAGE_PIXELS, type PageGraphics, pageGraphics } from './page-images.js';
 import { type CellBudget, createCellBudget } from './painted-cells.js';
 import type { ReadBudgets } from './read-budgets.js';
-import { pageTurn, turnOf, upright } from './turn.js';
+import { type Placement, pageTurn, turnOf, upright } from './turn.js';
 
 /** A run of text in one font at one position, in PDF points with the origin at the page's bottom left. */
 export interface Run {
@@ -193,16 +193,15 @@ export async function openPdf(
   });
 }
 
-/** A page's operator list, with what reading it takes: pdf.js's operator codes and the page's own box. */
+/** A page's operator list, with what reading it takes: pdf.js's operator codes and the page, unturned. */
 export async function readOperators(
   page: PdfjsPage,
-): Promise<{ box: Box; list: OperatorList; ops: PdfjsOps }> {
+): Promise<{ list: OperatorList; ops: PdfjsOps; placed: Placement }> {
   const { argsArray, fnArray } = await page.getOperatorList();
   // unpdf memoizes the resolved pdf.js build.
   const { OPS: ops } = await (await loadUnpdf()).getResolvedPDFJS();
-  const [left = 0, bottom = 0, right = 0, top = 0] = page.view;
   const list = { argsArray: argsArray as unknown[][], fnArray };
-  return { box: { bottom, left, right, top }, list, ops };
+  return { list, ops, placed: upright(0, page.view) };
 }
 
 /**
@@ -308,10 +307,10 @@ async function readPage(
   // The operator list loads the page's fonts, whose names mark bold, italic, and math runs.
   // Where a text budget stopped reading, the rest of the page is left unread.
   if (stop) return { items, page, stop };
-  const { box, list, ops } = await readOperators(page);
+  const { list, ops, placed } = await readOperators(page);
   tally.operators += list.fnArray.length;
   const hidden = hiddenFormText(list.fnArray, list.argsArray, ops);
-  const graphics = pageGraphics(list, ops, box, cells);
+  const graphics = pageGraphics(list, ops, placed, cells);
   return { items, page, ...(graphics && { graphics }), ...(hidden && { hidden }) };
 }
 
@@ -400,6 +399,6 @@ function pageOf({ graphics, hidden, items, page }: PageRead, number: number): Pa
       y,
     });
   }
-  // A turned page's pictures are left out: their boxes are in the page's own coordinates.
+  // A turned page's pictures are left out: their boxes are not turned with its text.
   return { height, number, runs, width, ...(graphics && turn === 0 && { graphics }) };
 }

@@ -324,13 +324,13 @@ function regionOf(
   extent: Box,
   caption: Caption,
   side: Side,
-  { barriers, graphics: { page }, lettering }: Scene,
+  { barriers, graphics: { height }, lettering }: Scene,
 ): Box {
   const across = side === 'beside' ? extent : around(extent, caption.box);
   const beyond = barriers.filter(({ box }) => shared(box, extent) > 2);
   // A running header or footer is no part of the figure.
-  const margin = 0.08 * (page.top - page.bottom);
-  let top = page.top - margin;
+  const margin = 0.08 * height;
+  let top = height - margin;
   let table = false;
   for (const { box, table: labels } of beyond)
     if (box.bottom >= extent.top - 3 && box.bottom < top) {
@@ -339,7 +339,7 @@ function regionOf(
     }
   if (table) top = clearAbove(extent, lettering);
   const bottom = largest([
-    page.bottom + margin,
+    margin,
     ...beyond.filter(({ box }) => box.top <= extent.bottom + 3).map(({ box }) => box.top),
   ]);
   return {

@@ -99,12 +99,9 @@ export class PaintedCells {
   readonly #columns: number;
   readonly #counts: Counts;
   readonly #frames: Box[] = [];
-  readonly #page: Box;
   readonly #rows: number;
 
-  constructor(page: Box) {
-    const [width, height] = [page.right - page.left, page.top - page.bottom];
-    this.#page = page;
+  constructor({ height, width }: { height: number; width: number }) {
     this.#cell = Math.max(CELL, width / MAX_CELLS, height / MAX_CELLS);
     const cells = (length: number) =>
       Math.min(MAX_CELLS, Math.max(1, Math.ceil(length / this.#cell)));
@@ -166,9 +163,8 @@ export class PaintedCells {
       const last = Math.max(first + 1, Math.ceil(high / this.#cell));
       return [Math.max(0, first), Math.min(count, last)];
     };
-    const { bottom: y, left: x } = this.#page;
-    const [firstColumn, lastColumn] = span(left - x, right - x, this.#columns);
-    const [firstRow, lastRow] = span(bottom - y, top - y, this.#rows);
+    const [firstColumn, lastColumn] = span(left, right, this.#columns);
+    const [firstRow, lastRow] = span(bottom, top, this.#rows);
     return { bottom: firstRow, left: firstColumn, right: lastColumn, top: lastRow };
   }
 }

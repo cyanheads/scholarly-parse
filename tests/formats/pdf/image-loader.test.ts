@@ -147,6 +147,20 @@ describe('pdfImageLoader', () => {
       expect(await drawn('0 300 -200 0 300 100', '100 200 100 200 re W n')).toEqual([[B], [G]]);
     });
 
+    it('cut to its page, wherever the page’s box starts', async () => {
+      const images = { A: rgb([R, G], [B, K]) };
+      // The right half of the picture is past the page's edge.
+      const draw = '200 0 0 200 512 300 cm /A Do';
+      for (const corner of [
+        [0, 0],
+        [-300, 80],
+        [250, -90],
+      ] as [number, number][]) {
+        const bytes = buildPdf({ corner, images, pages: [{ draw }] });
+        expect((await load(bytes, '#page=1&image=1'))?.rows(), String(corner)).toEqual([[R], [B]]);
+      }
+    });
+
     it('with square pixels, where the page stretches it', async () => {
       expect(await shown('200 0 0 100 100 100 cm /A Do', { A: rgb([R], [G]) })).toEqual([
         [R, R, R, R],

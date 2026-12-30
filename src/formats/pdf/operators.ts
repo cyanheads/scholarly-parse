@@ -53,6 +53,9 @@ interface GraphicsState {
   veiled: boolean;
 }
 
+/** Called for an operator, with its arguments and the state it runs under. */
+export type Visit = (fn: number, args: unknown[], state: GraphicsState) => void;
+
 const INITIAL: GraphicsState = {
   alpha: 1,
   blended: false,
@@ -162,17 +165,19 @@ function withEntries(state: GraphicsState, entries: [string, unknown][]): Graphi
 /**
  * Call `visit` for each operator with the state it runs under. A form's own operators come
  * between its `paintFormXObjectBegin`, visited with the state inside the form, and its
- * `paintFormXObjectEnd`, visited with the state after it.
+ * `paintFormXObjectEnd`, visited with the state after it. `ctm` is the transform the page
+ * starts under.
  */
 export function walkOperators(
   { argsArray, fnArray }: OperatorList,
   ops: StateOps,
-  visit: (fn: number, args: unknown[], state: GraphicsState) => void,
+  visit: Visit,
+  ctm = INITIAL.ctm,
 ): void {
   const saved: GraphicsState[] = [];
   /** The forms being drawn: the state each one's end returns to, and the saves open when it began. */
   const forms: { saves: number; state: GraphicsState }[] = [];
-  let state = INITIAL;
+  let state: GraphicsState = { ...INITIAL, ctm };
   let clipping = false;
   for (const [i, fn] of fnArray.entries()) {
     const args = argsArray[i] ?? [];

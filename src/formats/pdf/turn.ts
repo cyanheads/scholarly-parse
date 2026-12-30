@@ -48,22 +48,27 @@ export function pageTurn(items: readonly { str: string; transform: number[] }[])
   return 0;
 }
 
+/** How a page is set to be read. */
+export interface Placement {
+  height: number;
+  /** From the page's own coordinates to those it is read in, whose origin is its bottom left corner. */
+  matrix: Matrix;
+  width: number;
+}
+
 /**
  * How a page reads once its text, turned by `turn`, is set upright: the matrix from page
  * coordinates to those, with their origin at the bottom left of the page as it then stands,
- * and its size there. `view` is the page's box `[x0, y0, x1, y1]` in page coordinates.
- * `multiply(transform, matrix)` turns a run, `mapBox(box, matrix)` a box. An upright page
- * keeps its coordinates.
+ * and its size there. `view` is the page's box `[x0, y0, x1, y1]` in page coordinates, which
+ * need not start at 0: a page cut from a printer's sheet often starts at its trim.
+ * `multiply(transform, matrix)` turns a run, `mapBox(box, matrix)` a box.
  */
-export function upright(
-  turn: Turn,
-  view: readonly number[],
-): { height: number; matrix: Matrix; width: number } {
+export function upright(turn: Turn, view: readonly number[]): Placement {
   const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = view;
   const [width, height] = [x1 - x0, y1 - y0];
   switch (turn) {
     case 0:
-      return { height, matrix: [1, 0, 0, 1, 0, 0], width };
+      return { height, matrix: [1, 0, 0, 1, -x0, -y0], width };
     case 90:
       return { height: width, matrix: [0, -1, 1, 0, -y0, x1], width: height };
     case 180:

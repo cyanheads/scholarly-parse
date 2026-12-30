@@ -97,9 +97,9 @@ async function openFile(bytes: Uint8Array): Promise<PdfjsDocument | undefined> {
 async function readPictures(open: OpenPage): Promise<void> {
   try {
     const page = await open.document.getPage(open.number);
-    const { box, list, ops } = await readOperators(page);
+    const { list, ops, placed } = await readOperators(page);
     open.proxy = page;
-    open.pictures = pagePictures(paintedImages(list, ops, box).images);
+    open.pictures = pagePictures(paintedImages(list, ops, placed).images);
   } catch {
     // No such page, or one pdf.js can't read: it has no pictures.
   }

@@ -45,6 +45,8 @@ export interface PageSpec {
 export interface PdfSpec {
   /** More catalog entries, as written. */
   catalog?: string;
+  /** Where the page's box starts, all that is on the page moved with it. Defaults to `[0, 0]`. */
+  corner?: [number, number];
   height?: number;
   /** The document's images by the name every page paints them under. */
   images?: Record<string, ImageSpec>;
@@ -120,6 +122,7 @@ function addImage(bodies: string[], image: ImageSpec): number {
 /** Build the PDF. Text must be ASCII, a curly quotation mark, or an em dash. */
 export function buildPdf({
   catalog = '',
+  corner: [left, bottom] = [0, 0],
   height = 792,
   images = {},
   info,
@@ -151,10 +154,11 @@ export function buildPdf({
       if (contentId === undefined) throw new Error(`Page ${page} is not an earlier page`);
     } else {
       const { draw, text = [] } = Array.isArray(page) ? { draw: '', text: page } : page;
-      contentId = bodies.push(stream([draw, ...text.map(show)].filter(Boolean).join('\n')));
+      const move = left || bottom ? `1 0 0 1 ${left} ${bottom} cm` : '';
+      contentId = bodies.push(stream([move, draw, ...text.map(show)].filter(Boolean).join('\n')));
     }
     bodies[pageId - 1] =
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Rotate ${rotate} /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 ${HANGING_FONT} >> ${xObjects} ${resources} >> /Contents ${contentId} 0 R >>`;
+      `<< /Type /Page /Parent 2 0 R /MediaBox [${left} ${bottom} ${left + width} ${bottom + height}] /Rotate ${rotate} /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 ${HANGING_FONT} >> ${xObjects} ${resources} >> /Contents ${contentId} 0 R >>`;
     pageIds.push(pageId);
     contentIds.push(contentId);
   }

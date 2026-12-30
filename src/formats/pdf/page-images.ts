@@ -14,9 +14,11 @@ import {
   pathBounds,
   type StateOps,
   squared,
+  type Visit,
   walkOperators,
 } from './operators.js';
 import { type CellBudget, PaintedCells } from './painted-cells.js';
+import type { Placement } from './turn.js';
 
 /**
  * The most pixels an image may hold. pdf.js drops a larger one before decoding it and leaves
@@ -77,8 +79,8 @@ interface PaintedImages {
 
 /** What is kept of a page to match its pictures with captions. */
 export interface PageGraphics {
-  /** The page's own box, which need not start at 0. */
-  page: Box;
+  /** The page's height. */
+  height: number;
   /** Where its paths and shadings paint. */
   painted: PaintedCells;
   /** The pictures large enough to be a figure's. */
@@ -103,13 +105,13 @@ const MAX_UNREAD = 1000;
 export function pageGraphics(
   list: OperatorList,
   ops: ImageOps,
-  page: Box,
+  placed: Placement,
   budget: CellBudget,
 ): PageGraphics | undefined {
   // Paths matter only beside a picture, and most pages paint none.
   if (!list.fnArray.includes(ops.paintImageXObject)) return;
-  const painted = new PaintedCells(page);
-  const { images, unread } = paintedImages(list, ops, page, painted);
+  const painted = new PaintedCells(placed);
+  const { images, unread } = paintedImages(list, ops, placed, painted);
   const pictures = pagePictures(images)
     .filter(({ box }) => Math.min(box.right - box.left, box.top - box.bottom) >= MIN_SIDE)
     .map(({ box, pieces: [{ number }] }) => ({ box, number }));
@@ -117,12 +119,12 @@ export function pageGraphics(
     return;
   if (painted.size > budget.cells) return;
   budget.cells -= painted.size;
-  return { page, painted, pictures, unread };
+  return { height: placed.height, painted, pictures, unread };
 }
 
 /**
- * The images a page paints, and where its paths do, recorded in `painted`. `page` is the
- * page's own box.
+ * The images a page paints, and where its paths do, recorded in `painted`, all in the
+ * coordinates the page is read in.
  *
  * An image is counted but not returned where it isn't part of the page (in a soft mask's own
  * drawing or an annotation, or clipped away) and where the page may not show it as it is:
@@ -134,9 +136,10 @@ export function pageGraphics(
 export function paintedImages(
   list: OperatorList,
   ops: ImageOps,
-  page: Box,
+  placed: Placement,
   painted?: PaintedCells,
 ): PaintedImages {
+  const page = { bottom: 0, left: 0, right: placed.width, top: placed.height };
   const images: PaintedImage[] = [];
   const unread: Box[] = [];
   let number = 0;
@@ -145,7 +148,7 @@ export function paintedImages(
   const layers = new Nesting();
   /** The groups open, of which those that draw a soft mask count. */
   const masks = new Nesting();
-  walkOperators(list, ops, (fn, args, state) => {
+  const visit: Visit = (fn, args, state) => {
     const drawn = !masks.inside && annotations === 0;
     const paintsImage =
       fn === ops.paintImageXObject ||
@@ -176,7 +179,8 @@ export function paintedImages(
     else if (fn === ops.beginMarkedContent) layers.open(false);
     else if (fn === ops.beginMarkedContentProps) layers.open(args[0] === 'OC');
     else if (fn === ops.endMarkedContent) layers.close();
-  });
+  };
+  walkOperators(list, ops, visit, placed.matrix);
   return { images, unread };
 }
 

@@ -17,9 +17,10 @@ import {
   paintedImages,
 } from '../../../src/formats/pdf/page-images.js';
 import { PaintedCells } from '../../../src/formats/pdf/painted-cells.js';
+import { upright } from '../../../src/formats/pdf/turn.js';
 import { expectLinear } from '../../linear.js';
 
-const PAGE: Box = { bottom: 0, left: 0, right: 600, top: 800 };
+const PAGE = upright(0, [0, 0, 600, 800]);
 
 /** An image painted upright over `[left, bottom, right, top]`, two pixels a point. */
 function image(number: number, [left, bottom, right, top]: number[]): PaintedImage {
@@ -60,17 +61,17 @@ function addresses(
   lines: Line[],
   boxes: Box[] = [],
   unread: Box[] = [],
-  whole = PAGE,
+  { height, width }: { height: number; width: number } = PAGE,
 ) {
-  const painted = new PaintedCells(whole);
+  const painted = new PaintedCells({ height, width });
   for (const box of boxes) painted.add(box);
   const pictures = images.map(({ number, visible }) => ({ box: visible, number }));
   const page: Page = {
-    graphics: { page: whole, painted, pictures, unread },
-    height: whole.top - whole.bottom,
+    graphics: { height, painted, pictures, unread },
+    height,
     number: 1,
     runs: [],
-    width: whole.right,
+    width,
   };
   const type = { bodySize: 10, leading: 12, lineGap: 12 };
   const layout: Layout = {
@@ -118,15 +119,13 @@ describe('figureAddresses', () => {
     expect(addresses(inset, [...text, caption])).toEqual({ 'Figure 1': ['#page=1&image=1'] });
   });
 
-  it('looks as far up a page whose box does not start at 0', () => {
-    const whole = { bottom: 120, left: 0, right: 600, top: 920 };
-    const under = [line('Figure 1. The apparatus.', 620), line(PROSE, 500), line(PROSE, 488)];
-    const photo = [image(1, [100, 640, 500, 730])];
-    const plot = [{ bottom: 760, left: 100, right: 500, top: 850 }];
-    expect(addresses(photo, under, plot, [], whole)).toEqual({});
-    // The running head above it is no part of the figure.
-    const head = [{ bottom: 870, left: 100, right: 500, top: 910 }];
-    expect(addresses(photo, under, head, [], whole)).toEqual({ 'Figure 1': ['#page=1&image=1'] });
+  it('looks up the page as far as its running head', () => {
+    const under = [line('Figure 1. The apparatus.', 500), line(PROSE, 380), line(PROSE, 368)];
+    const photo = [image(1, [100, 520, 500, 610])];
+    const plot = [{ bottom: 640, left: 100, right: 500, top: 730 }];
+    expect(addresses(photo, under, plot)).toEqual({});
+    const head = [{ bottom: 750, left: 100, right: 500, top: 790 }];
+    expect(addresses(photo, under, head)).toEqual({ 'Figure 1': ['#page=1&image=1'] });
   });
 
   it('does not count the frame around a picture as more of the figure', () => {
@@ -477,9 +476,9 @@ describe('time', () => {
       );
       return [...captions, ...text];
     };
-    const whole = { ...PAGE, right: side, top: side };
-    expect(Object.keys(addresses(images, page(0), [], [], whole)).length).toBeGreaterThan(5);
-    await expectLinear(page, (lines) => addresses(images, lines, [], [], whole), {
+    const square = { height: side, width: side };
+    expect(Object.keys(addresses(images, page(0), [], [], square)).length).toBeGreaterThan(5);
+    await expectLinear(page, (lines) => addresses(images, lines, [], [], square), {
       from: 2_000,
       to: 32_000,
     });
