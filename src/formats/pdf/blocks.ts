@@ -8,7 +8,7 @@ import { truncatedGridMessage } from '../../model/table-grid.js';
 import { captionLines } from './captions.js';
 import type { PdfContext } from './context.js';
 import { CAPTION_START, TABLE_LABEL } from './float-labels.js';
-import { joinLines, lineMarkdown } from './inline.js';
+import { joinLines, lineMarkdown, trimCells } from './inline.js';
 import type { Layout, Line } from './layout.js';
 import type { PrintedWords } from './line-breaks.js';
 import { endsSentence, formulaOf, isCaptionStart } from './lines.js';
@@ -46,7 +46,7 @@ export function flow(
     if (caption) {
       flush();
       i += caption.length - 1;
-      const block = captionBlock(caption, printed);
+      const block = captionBlock(line, caption.slice(1), printed);
       const [href, ...more] = ctx.figureImages.get(line) ?? [];
       if (block.type === 'figure' && href)
         Object.assign(block, { href, ...(more.length > 0 && { hrefs: [href, ...more] }) });
@@ -144,11 +144,15 @@ function captionsOf(lines: Line[]): Map<Line, Line[]> {
   return captions;
 }
 
-function captionBlock(lines: Line[], printed: PrintedWords): FigureBlock | TableBlock {
-  const [first = '', ...rest] = lines.map(lineMarkdown);
-  const match = CAPTION_START.exec(first);
-  const label = match?.[1]?.replace(/\s+/g, ' ');
-  const caption = joinLines([match ? first.slice(match[0].length) : first, ...rest], printed);
+/**
+ * The block of a caption that opens on `first` and runs on over `rest`. Its label is read off
+ * the plain text, since a journal can set it in italics.
+ */
+function captionBlock(first: Line, rest: Line[], printed: PrintedWords): FigureBlock | TableBlock {
+  const [opening = '', printedLabel] = CAPTION_START.exec(first.text) ?? [];
+  const label = printedLabel?.replace(/\s+/g, ' ');
+  const own = { ...first, cells: trimCells(first, opening) };
+  const caption = joinLines([own, ...rest].map(lineMarkdown), printed);
   if (label && TABLE_LABEL.test(label)) {
     return {
       type: 'table',

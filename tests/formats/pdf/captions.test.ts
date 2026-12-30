@@ -132,6 +132,37 @@ describe('PDF captions', () => {
     expect(titles).toEqual(['Introduction']);
   });
 
+  it('reads a label set in italics, and the rows under a table’s (#115)', async () => {
+    const small = (text: string, x: number, y: number, font?: TextSpec['font']): TextSpec => ({
+      ...(font && { font }),
+      size: 8,
+      text,
+      x,
+      y,
+    });
+    const { blocks } = await blocksOf(
+      small('Figure 2.', 72, 620, 'italic'),
+      small('Fruit on each tree by', 108, 620),
+      small('month', 186, 620, 'italic'),
+      small('Table 1', 72, 580, 'italic'),
+      small(': Trees in each field', 99, 580),
+      ...['Field|Trees', 'North|120', 'South|96'].flatMap((row, i) =>
+        row.split('|').map((cell, k) => small(cell, 72 + 120 * k, 566 - 12 * i)),
+      ),
+    );
+    expect(captions(blocks)).toEqual([
+      'Figure 2 | Fruit on each tree by *month*',
+      'Table 1 | Trees in each field',
+    ]);
+    expect(blocks.find((block) => block.type === 'table')).toMatchObject({
+      rows: [
+        ['Field', 'Trees'],
+        ['North', '120'],
+        ['South', '96'],
+      ],
+    });
+  });
+
   it('goes on over a full line with a gap in it, where a symbol has no text', async () => {
     const small = (text: string, x: number, y: number) => ({ size: 8, text, x, y });
     const { blocks } = await blocksOf(
