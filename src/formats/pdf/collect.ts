@@ -18,7 +18,7 @@ import {
   ABSTRACT_PART,
   ABSTRACT_RUN_IN,
   bareTitle,
-  KEYWORDS_LINE,
+  keywordsLabel,
   REFERENCES_HEADING,
 } from './section-names.js';
 import {
@@ -230,7 +230,7 @@ function walk(
   // opens none, or one was read before.
   const readKeywords = (at: number): number => {
     const line = lines[at] as Line;
-    const label = KEYWORDS_LINE.exec(line.text)?.[0];
+    const label = keywordsLabel(line.text, { inProse: state === 'body' });
     if (label === undefined || out.keywords.length > 0) return 0;
     const list = keywordLines(lines, at, sizeAt(line));
     out.keywords = keywordsOf(list, label, layout.printed);

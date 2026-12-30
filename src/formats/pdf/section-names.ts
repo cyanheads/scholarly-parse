@@ -26,7 +26,22 @@ export const REFERENCES_HEADING =
 
 export const ABSTRACT_HEADING = /^(?:abstract|summary)$/i;
 export const ABSTRACT_RUN_IN = /^(?:abstract|summary)\b\s*[.:—–-]?\s*(?=\S)/i;
-export const KEYWORDS_LINE = /^(?:key\s?words?|index terms)\b\s*[.:—–-]?\s*/i;
+
+/** A keyword list's label, and the mark or space between it and the list. */
+const KEYWORDS_LINE = /^(?:key\s?words?|index terms)\b\s*[.:—–-]?\s*/i;
+
+/** A keyword list's label that a colon, a dash, or its line's end sets off: `keyword-based` holds none. */
+const KEYWORDS_SET_OFF = /^(?:key\s?words?|index terms)\s*(?:[:—–]\s*|-\s+|$)/i;
+
+/**
+ * The label a line opens a keyword list with, up to the list, or undefined where it opens
+ * none. A sentence can wrap at the word too (`the / keyword search was run twice`), so `in
+ * prose`, and wherever it is in lower case, the label has to be set off from what follows.
+ */
+export function keywordsLabel(text: string, { inProse }: { inProse: boolean }): string | undefined {
+  const label = inProse || /^\p{Ll}/u.test(text) ? KEYWORDS_SET_OFF : KEYWORDS_LINE;
+  return label.exec(text)?.[0];
+}
 
 /** Headings of a structured abstract's parts, set as small headings or bold run-in labels. */
 export const ABSTRACT_PART =

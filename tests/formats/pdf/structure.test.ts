@@ -996,6 +996,72 @@ describe('keywords in a first page’s margin column', () => {
   });
 });
 
+describe('a line that opens with “keyword”', () => {
+  const TITLE: TextSpec = { font: 'bold', size: 20, text: 'A study of pruning', x: 72, y: 720 };
+  const heading = (text: string, y: number): TextSpec => ({
+    font: 'bold',
+    size: 12,
+    text,
+    x: 72,
+    y,
+  });
+  const ABSTRACT = [
+    'We looked for every trial of pruning in orchards that was run over ten harvests or',
+    'more, and found forty of them, of which ten were read in full by two readers here.',
+  ];
+  const TEXT = [
+    'We searched four databases for trials of the pruning of trees in orchards, and the',
+    'keyword search was run twice by two readers who did not know of each other. It found',
+    'forty trials, of which ten were read in full.',
+  ];
+
+  it('goes on with its paragraph in running text (#124)', async () => {
+    const document = await parse([
+      TITLE,
+      heading('Introduction', 680),
+      ...lines(undefined, 660, TEXT),
+    ]);
+    expect(document.metadata.keywords).toBeUndefined();
+    expect(contents(document.body)).toEqual([['Introduction', [TEXT.join(' ')]]]);
+  });
+
+  it('goes on with an abstract, and names no list where it is a compound’s first part', async () => {
+    for (const word of ['keyword', 'keyword-based']) {
+      const abstract = TEXT.map((text) => text.replace(/^keyword/, word));
+      const document = await parse([
+        TITLE,
+        heading('Abstract', 680),
+        ...lines(undefined, 660, abstract),
+        heading('Introduction', 600),
+        ...lines(undefined, 580, ABSTRACT),
+      ]);
+      expect(document.metadata.keywords, word).toBeUndefined();
+      expect(
+        document.abstracts.map(({ sections }) => contents(sections)),
+        word,
+      ).toEqual([[['', [abstract.join(' ')]]]]);
+    }
+  });
+
+  it.each([
+    ['no mark after the label, before the body', 'Keywords Orchards; Pruning', 630],
+    ['a mark after a label in lower case', 'keywords: Orchards; Pruning', 630],
+    ['a mark after the label, in the body', 'Keywords: Orchards; Pruning.', 540],
+    ['a dash after the label, in the body', 'Key words — Orchards, Pruning.', 540],
+  ])('is a list’s with %s', async (_, list, y) => {
+    const document = await parse([
+      TITLE,
+      heading('Abstract', 680),
+      ...lines(undefined, 665, ABSTRACT),
+      { text: list, x: 72, y },
+      heading('Introduction', 600),
+      ...lines(undefined, 585, ABSTRACT),
+    ]);
+    expect(document.metadata.keywords).toEqual(['Orchards', 'Pruning']);
+    expect(contents(document.body)).toEqual([['Introduction', [ABSTRACT.join(' ')]]]);
+  });
+});
+
 describe('which section a heading’s section is under', () => {
   /**
    * A heading, or a label in bold `label` points wide that a paragraph runs on from, and the
