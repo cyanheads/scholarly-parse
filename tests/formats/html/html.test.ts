@@ -222,6 +222,24 @@ describe('interstitials', () => {
         expect((await parseHtml(html)).ok).toBe(true);
     });
 
+    it('reads an article under a sign-in box when a tag names it (#130)', async () => {
+      const boxed = (tag: string) =>
+        `<html><head>${tag}</head><body><div><h1>Sign in</h1><input type="password"></div><article><h1>Pruning</h1><h2>Abstract</h2><p>${PROSE}</p></article></body></html>`;
+      for (const name of ['citation_title', 'DC.title', 'bepress_citation_title'])
+        expect(await outcome(boxed(`<meta name="${name}" content="Pruning">`))).toBe('ok: Pruning');
+      // A site can write the tag on every page: then it names the sign-in page itself.
+      for (const tag of [
+        '',
+        '<meta name="DC.title" content="Sign in | Journal of Tests">',
+        '<meta name="DC.title" content="">',
+        '<meta name="DC.title.alternative" content="Pruning">',
+      ])
+        expect(await outcome(boxed(tag))).toEqual({
+          message: 'The page is a sign-in page, not the document',
+          reason: 'blocked',
+        });
+    });
+
     it('reads a page as a paper when its error-like title is not a status line alone', async () => {
       const prose = `<p>${'We measure how often links cited in papers stop resolving over a decade. '.repeat(4)}</p>`;
       const titled = (title: string, extra = '') =>

@@ -100,7 +100,23 @@ const BARE_ERROR =
 
 /** A sign-in form's heading: a site sends a reader without access there from the article's address. */
 const SIGN_IN = /^(?:log[ -]?in|sign[ -]?in)$/i;
+const SIGN_IN_TITLE = /^(?:log[ -]?in|sign[ -]?in)\b/i;
 const PASSWORD_FIELD = /<input\b[^<>]*\btype=["']?password/i;
+
+/** A tag naming the work a page holds, as `parseHtml` reads one: Highwire's, Digital Commons' copy of it, or Dublin Core's. */
+const TITLE_TAG = /\bname=["']?(?:(?:bepress_)?citation_title|dc\.title)["'\s]/i;
+const TAG_CONTENT = /\bcontent=(?:"([^"]*)"|'([^']*)')/i;
+
+/**
+ * True for a tag that names a work. Some sites write `DC.title` on every page, their sign-in
+ * and error pages too, so one with such a page's name in it names none.
+ */
+function namesWork(tag: string): boolean {
+  if (!TITLE_TAG.test(tag)) return false;
+  const [, double, single] = TAG_CONTENT.exec(tag) ?? [];
+  const title = headingText(double ?? single ?? '');
+  return title !== '' && ![SIGN_IN_TITLE, HTTP_ERROR, BARE_ERROR].some((page) => page.test(title));
+}
 
 /**
  * The failure a page standing in for the document reports, or undefined for a real page.
@@ -115,7 +131,7 @@ const PASSWORD_FIELD = /<input\b[^<>]*\btype=["']?password/i;
 export function standInFailure(html: string): ParseFailure | undefined {
   if (html.length > MAX_INTERSTITIAL_CHARS) return;
   const metaTags = html.match(META_TAG) ?? [];
-  if (metaTags.some((tag) => /name=["']citation_title["']/i.test(tag))) return;
+  if (metaTags.some(namesWork)) return;
   if (visibleText(html).length > MAX_INTERSTITIAL_TEXT) return;
   const headings = Array.from(html.matchAll(HEADING), (match) => headingText(match[2] ?? ''));
   if (headings.some((heading) => CONVERSION_FAILED.test(heading)))
