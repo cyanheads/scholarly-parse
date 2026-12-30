@@ -228,7 +228,7 @@ function renderBlock(node: XmlNode, ctx: JatsContext): Block[] {
     }
     case 'supplementary-material':
     case 'media':
-      return [supplement(node, ctx), ...captionFiles(node, ctx)];
+      return [supplement(node, ctx), ...moreFiles(node, ctx), ...captionFiles(node, ctx)];
     case 'list':
       return nonEmpty(list(node, ctx, true));
     case 'def-list':
@@ -359,6 +359,15 @@ function webRendering(alternatives: XmlNode): XmlNode | undefined {
   );
 }
 
+/** The files a `<supplementary-material>` holds past the one its own block names, a supplement each. */
+function moreFiles(node: XmlNode, ctx: JatsContext): Block[] {
+  if (tagNameOf(node) !== 'supplementary-material') return [];
+  const [named] = assetPointers(node);
+  return childrenOf(node)
+    .filter((child) => child !== named && POINTER_TAGS.has(tagNameOf(child) ?? ''))
+    .map((file) => supplement(file, ctx));
+}
+
 /** Elements that are a file to open. */
 const FILE_TAGS: ReadonlySet<string> = new Set(['media', 'supplementary-material']);
 
@@ -408,7 +417,7 @@ function figure(node: XmlNode, ctx: JatsContext): FigureBlock {
 }
 
 /**
- * A `<supplementary-material>` or `<media>` as a file to open. A `<p>` straight inside a
+ * A `<supplementary-material>`, or a file in one, as a file to open. A `<p>` straight inside a
  * `<supplementary-material>` (JMIR's description of an appendix file) follows its caption.
  */
 function supplement(node: XmlNode, ctx: JatsContext): SupplementBlock {
@@ -417,8 +426,7 @@ function supplement(node: XmlNode, ctx: JatsContext): SupplementBlock {
   const prose =
     tag === 'supplementary-material' ? findAll(node, 'p').map((p) => inlineText(p, ctx)) : [];
   const caption = [assetCaption, ...prose].filter(Boolean).join(' ') || undefined;
-  const ownHref = tag === 'media' ? attrOf(node, 'xlink:href') : undefined;
-  const target = hrefs[0] ?? ownHref;
+  const target = hrefs[0] ?? attrOf(node, 'xlink:href');
   return {
     type: 'supplement',
     ...(id && { id }),

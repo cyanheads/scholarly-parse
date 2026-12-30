@@ -19,9 +19,9 @@ import {
 import {
   charClass,
   type DelimiterRun,
-  FORMULA_ALT,
-  isFormulaImage,
+  isTextImage,
   readInline,
+  type TextImageAlt,
   wordSide,
 } from './read-inline.js';
 import {
@@ -111,7 +111,7 @@ function scriptGroup(markdown: string): string {
  * or as `escapeInline` writes it, renders as an autolink. A bracket in the text with no
  * partner, or in a pair a `(` follows, is escaped, and so is a backslash the trim leaves at
  * its end, so the link's own brackets enclose the whole text; a link the text holds is
- * written as its text: links do not nest. A formula's image, which link text can hold, stays.
+ * written as its text: links do not nest. A picture set in the text, which link text can hold, stays.
  */
 export function link(markdown: string, url: string | undefined): string {
   const target = url?.trim();
@@ -162,15 +162,14 @@ function joinTouchingCode(markdown: string): string {
  * Link text with a backslash before each bracket that {@link pairBrackets} leaves unpaired,
  * and before both brackets of a pair a `(` follows: in link text such a pair can only be
  * text that spells a link once the links in it are written as text, and links do not nest.
- * A formula's image keeps its brackets, and those inside inline math are TeX, so they are
+ * A picture set in the text keeps its brackets, and those inside inline math are TeX, so they are
  * left as written.
  */
 function escapeUnpaired(markdown: string): string {
   const { pairs, unpaired } = pairBrackets(markdown, { skipMath: true });
   const linkLike = [...pairs]
     .filter(
-      ([open, close]) =>
-        markdown.charAt(close + 1) === '(' && !isFormulaImage(markdown, open, close),
+      ([open, close]) => markdown.charAt(close + 1) === '(' && !isTextImage(markdown, open, close),
     )
     .flat();
   return insertBackslashes(
@@ -221,7 +220,7 @@ function unlinkText(markdown: string): string {
         const close = pairs.get(start);
         const linkEnd = close === undefined ? undefined : destinationEnd(markdown, close);
         if (close === undefined || linkEnd === undefined) break;
-        if (isFormulaImage(markdown, start, close)) {
+        if (isTextImage(markdown, start, close)) {
           end = linkEnd;
           break;
         }
@@ -252,12 +251,17 @@ export function image(alt: string, url: string | undefined): string {
 }
 
 /**
- * Where a formula stands that the source publishes only as an image: the image, or the
- * marker `[formula]` when the source gives it no web address. Its content is not in the
- * text, and either keeps the sentence around it from reading as complete.
+ * A picture set in the text: its image, or a marker (`[image]`) when the source gives it no
+ * web address. Its content is not in the text, and either keeps the sentence around it from
+ * reading as complete.
  */
+export function textImage(alt: TextImageAlt, url: string | undefined): string {
+  return image(alt, url) || `[${alt}]`;
+}
+
+/** A formula the source publishes only as an image, as {@link textImage} writes it. */
 export function formulaImage(url: string | undefined): string {
-  return image(FORMULA_ALT, url) || `[${FORMULA_ALT}]`;
+  return textImage('formula', url);
 }
 
 /** A file named where its text stands (a supplement, a footnote, a table cell). No address names nothing. */
@@ -566,14 +570,14 @@ function endsInControlWord(markdown: string, end: number): boolean {
 /**
  * Markdown with a backslash before each `!` that would make the link after it an image,
  * its brackets paired as a renderer with math support pairs them or as one without does.
- * A formula's own image keeps its `!`. Every `](` left in it opens a destination `link`
+ * A picture this package sets in the text keeps its `!`. Every `](` left in it opens a destination `link`
  * writes.
  */
 function escapeImageOpeners(markdown: string): string {
   const bangs = new Set<number>();
   for (const skipMath of [false, true]) {
     for (const [open, close] of pairBrackets(markdown, { skipMath }).pairs) {
-      if (isFormulaImage(markdown, open, close)) continue;
+      if (isTextImage(markdown, open, close)) continue;
       if (markdown.charAt(close + 1) === '(' && markdown.charAt(open - 1) === '!') {
         let backslashes = 0;
         while (markdown.charAt(open - 2 - backslashes) === '\\') backslashes++;

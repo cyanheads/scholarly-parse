@@ -14,6 +14,7 @@ import {
   link,
   subscript,
   superscript,
+  textImage,
 } from '../../src/render/inline.js';
 import { pairBrackets } from '../../src/render/scan.js';
 import { stripInline } from '../../src/render/text.js';
@@ -403,7 +404,17 @@ describe('joinInlineSeams', () => {
       expect(formulaImage(href)).toBe('[formula]');
   });
 
+  it('keeps a picture set in the text, in link text too', () => {
+    const own = textImage('image', 'https://x.org/k.png');
+    expect(own).toBe('![image](https://x.org/k.png)');
+    expect(joinInlineSeams(`Press ${own}.`)).toBe(`Press ${own}.`);
+    expect(link(own, 'https://y.org')).toBe(`[${own}](https://y.org)`);
+    expect(textImage('image', 'k.png')).toBe('[image]');
+  });
+
   it.each([
+    [['![image]', '(https://x.org/a.png)']],
+    [['![im', 'age]', '(https://x.org/a.png)']],
     [['![formula]', '(https://x.org/a.png)']],
     [['![', 'formula]', '(https://x.org/a.png)']],
     [['![for', 'mula', ']', '(https://x.org/a.png)']],

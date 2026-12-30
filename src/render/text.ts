@@ -10,7 +10,7 @@
 import type { ScholarlyDocument } from '../model/document.js';
 import { markdownLines } from './lines.js';
 import { type MarkdownOptions, toMarkdown } from './markdown.js';
-import { isFormulaImage, readInline } from './read-inline.js';
+import { isTextImage, readInline } from './read-inline.js';
 
 /** Render a document as plain text. Options are the same as for Markdown. */
 export function toText(document: ScholarlyDocument, options: MarkdownOptions = {}): string {
@@ -74,21 +74,19 @@ const TABLE_ROW = /^\| /;
 
 const HEADING = /^#{1,6}\s+/;
 
-/** True for a line holding one image and nothing else, a figure's: a formula's keeps its marker. */
+/** True for a line holding one image and nothing else, a figure's: one set in the text keeps its marker. */
 function isFigureImage(line: string): boolean {
   if (!line.startsWith('![')) return false;
   const [image] = readInline(line).images;
   return (
-    image?.start === 1 &&
-    image.end === line.length &&
-    !isFormulaImage(line, image.start, image.close)
+    image?.start === 1 && image.end === line.length && !isTextImage(line, image.start, image.close)
   );
 }
 
 /**
  * Inline Markdown this package emits → plain text, as GFM reads it ({@link readInline}):
- * code span content and inline math as written, a link's text, a formula's image as its
- * marker, emphasis markers removed in the pairs GFM forms, and one with no partner left in
+ * code span content and inline math as written, a link's text, a picture set in the text as
+ * its marker, emphasis markers removed in the pairs GFM forms, and one with no partner left in
  * place.
  */
 export function stripInline(markdown: string): string {

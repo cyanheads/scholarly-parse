@@ -88,14 +88,16 @@ export interface InlineReading {
   text: string;
 }
 
-/** The alternative text of a formula's image, and the word its marker holds. */
-export const FORMULA_ALT = 'formula';
+/** What a picture set in the text is called: its image's alternative text, and the word its marker holds. */
+const TEXT_IMAGE_ALTS = ['formula', 'image'] as const;
+export type TextImageAlt = (typeof TEXT_IMAGE_ALTS)[number];
 
-/** True when the brackets at `open` and `close` are those of a formula's image, as `formulaImage` writes it. */
-export function isFormulaImage(markdown: string, open: number, close: number): boolean {
+/** True when the brackets at `open` and `close` are those of a picture set in the text, as `textImage` writes it. */
+export function isTextImage(markdown: string, open: number, close: number): boolean {
   return (
-    close === open + 1 + FORMULA_ALT.length &&
-    markdown.startsWith(FORMULA_ALT, open + 1) &&
+    TEXT_IMAGE_ALTS.some(
+      (alt) => close === open + 1 + alt.length && markdown.startsWith(alt, open + 1),
+    ) &&
     markdown.charAt(open - 1) === '!' &&
     !oddBackslashesBefore(markdown, open - 1) &&
     /^\(https?:/i.test(markdown.slice(close + 1, close + 8))
@@ -125,7 +127,7 @@ export interface ReadOptions {
 /**
  * Inline Markdown this package emits, read left to right in one pass. In the text, code
  * span content comes out as written, and inline math with its dollars; a link and an
- * autolink leave their text, and a formula's image its marker, `[formula]`; a backslash
+ * autolink leave their text, and a picture set in the text its marker, `[formula]`; a backslash
  * escape leaves its character; emphasis, strong, and strikethrough markers are removed in
  * pairs, and one with no partner stays.
  *
@@ -245,7 +247,7 @@ export function readInline(
       const link = linkAt(markdown, open, pairs, limit);
       if (link) {
         if (char === '!' && links.length === 0) images.push({ ...link, start: open });
-        if (isFormulaImage(markdown, open, link.close)) {
+        if (isTextImage(markdown, open, link.close)) {
           out.push(markdown.slice(open, link.close + 1));
           end = link.end;
         } else {

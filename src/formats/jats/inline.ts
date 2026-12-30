@@ -18,12 +18,14 @@ import {
   link,
   subscript,
   superscript,
+  textImage,
 } from '../../render/inline.js';
 import { cleanTex, mathmlToTex } from '../../xml/mathml.js';
 import {
   attrOf,
   childrenOf,
   collapseWhitespace,
+  findOne,
   isTextNode,
   localNameOf,
   tagNameOf,
@@ -248,14 +250,19 @@ function inlineNode(node: XmlNode, ctx: JatsContext): string {
     case 'tex-math':
       return inlineMath(cleanTex(rawText(children)));
     case 'alternatives': {
-      const chosen = selectAlternative(node);
+      const chosen = selectAlternative(node) ?? children.find(isPicture);
       return chosen ? inlineNode(chosen, ctx) : '';
     }
     case 'media':
     case 'inline-media':
       return ` ${inlineMarkdown(children, ctx)} ${fileNote(attrOf(node, 'xlink:href'))} `;
+    case 'inline-supplementary-material':
+      return [inlineMarkdown(children, ctx), fileNote(attrOf(node, 'xlink:href'))]
+        .filter(Boolean)
+        .join(' ');
     case 'inline-graphic':
     case 'graphic':
+      return picture(node, ctx);
     case 'alt-text':
     case 'long-desc':
       return '';
@@ -271,6 +278,29 @@ function inlineNode(node: XmlNode, ctx: JatsContext): string {
       return SPACED_TAGS.has(tag) ? ` ${content} ` : content;
     }
   }
+}
+
+function isPicture(node: XmlNode): boolean {
+  return ['graphic', 'inline-graphic'].includes(tagNameOf(node) ?? '');
+}
+
+/**
+ * A picture set in the text (a symbol in a legend, a drawing in a table cell): what the
+ * source says it shows, else the picture. One with no web address, as deposits name their
+ * files, leaves a marker, and a warning names the file.
+ */
+function picture(node: XmlNode, ctx: JatsContext): string {
+  const href = attrOf(node, 'xlink:href');
+  const alt = text(findOne(node, 'alt-text'));
+  if (!href) return alt && `[${escapeInline(alt)}]`;
+  const shown = textImage('image', href);
+  if (shown.startsWith('!')) return shown;
+  ctx.diag.warn(
+    'unhandled-element',
+    `A picture set in the text (${href}) has no web address`,
+    attrOf(node, 'id'),
+  );
+  return alt ? `[${escapeInline(alt)}]` : shown;
 }
 
 /**

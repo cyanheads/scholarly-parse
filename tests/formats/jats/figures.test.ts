@@ -7,7 +7,7 @@
  * @module tests/formats/jats/figures.test
  */
 import { describe, expect, it } from 'vitest';
-import { toMarkdown } from '../../../src/index.js';
+import { toMarkdown, toText } from '../../../src/index.js';
 import {
   allBlocks,
   blocksOfType,
@@ -29,6 +29,70 @@ function onlyFigure(children: string) {
   expect(figures).toHaveLength(1);
   return { document, figure: figures[0] };
 }
+
+describe('files and pictures set in the text', () => {
+  it('names every file of a supplement that holds several (#105)', () => {
+    // PMC6885636: the index page of the supporting information, its PDF, and a ZIP.
+    const document = parseBody(
+      '<sec><title>Results</title><supplementary-material id="S1"><caption><title>Supporting ' +
+        'Information</title></caption><media xlink:href="index.html"/><media xlink:href="supp.pdf"/>' +
+        '<media xlink:href="data.zip"><caption><p>Raw data.</p></caption></media>' +
+        '</supplementary-material></sec>',
+    );
+    expect(blocksOfType(document, 'supplement')).toEqual([
+      {
+        caption: '**Supporting Information**',
+        href: 'index.html',
+        id: 'S1',
+        type: 'supplement',
+      },
+      { href: 'supp.pdf', type: 'supplement' },
+      { caption: 'Raw data.', href: 'data.zip', type: 'supplement' },
+    ]);
+  });
+
+  it('names the file of a supplement linked in a sentence (#105)', () => {
+    // PMC8576529, as the American Society for Microbiology deposits its supplements.
+    const document = parseBody(
+      '<p>Download <inline-supplementary-material xlink:href="sf001.docx">FIG S1, DOCX file, ' +
+        '0.06 MB</inline-supplementary-material>.</p>',
+    );
+    expect(paragraphTexts(document)).toEqual([
+      'Download FIG S1, DOCX file, 0.06 MB (file: sf001.docx).',
+    ]);
+    expect(document.diagnostics.unhandled).toEqual([]);
+  });
+
+  it('marks where a picture stands in a sentence, a caption, and a cell (#106)', () => {
+    // PMC9797387 sets its legend's symbols as pictures, PMC12788153 whole table cells.
+    const picture = (attrs: string, inside = '') =>
+      `<inline-graphic ${attrs}>${inside}</inline-graphic>`;
+    const document = parseBody(
+      `<p>Elevations (${picture('id="g1" xlink:href="g004.jpg"')} 800 m; ` +
+        `${picture('xlink:href="https://a.co/g010.jpg"')} 950 m).</p>` +
+        `<p>Press ${picture('xlink:href="k.jpg"', '<alt-text>the K key</alt-text>')} and ` +
+        `<alternatives>${picture('xlink:href="a.tif"')}${picture('xlink:href="a.png"')}</alternatives>.</p>` +
+        `<table-wrap><table><tbody><tr><td>${picture('xlink:href="c.jpg"')}</td><td>1</td></tr>` +
+        '</tbody></table></table-wrap>',
+    );
+    expect(paragraphTexts(document)).toEqual([
+      'Elevations ([image] 800 m; ![image](https://a.co/g010.jpg) 950 m).',
+      'Press [the K key] and [image].',
+    ]);
+    expect(blocksOfType(document, 'table')[0]?.rows).toEqual([['[image]', '1']]);
+    expect(toMarkdown(document)).toContain('; ![image](https://a.co/g010.jpg) 950 m');
+    expect(toText(document)).toContain('Elevations ([image] 800 m; [image] 950 m).');
+    expect(
+      document.diagnostics.warnings.filter(({ code }) => code === 'unhandled-element'),
+    ).toEqual(
+      ['g004.jpg', 'k.jpg', 'a.tif', 'c.jpg'].map((file, i) => ({
+        code: 'unhandled-element',
+        message: `A picture set in the text (${file}) has no web address`,
+        ...(i === 0 && { where: 'g1' }),
+      })),
+    );
+  });
+});
 
 describe('figures (#130)', () => {
   it('reads a section figure with every field it deposits', () => {

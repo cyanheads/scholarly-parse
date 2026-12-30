@@ -11,7 +11,10 @@ import { stripInline } from './text.js';
 
 /** An image the Markdown links to. */
 export interface MarkdownImage {
-  /** Its label as plain text: `Figure 1`, `Figure 2 (1 of 3)`, or `formula` for a formula published as an image. */
+  /**
+   * Its label as plain text: `Figure 1`, `Figure 2 (1 of 3)`, `formula` for a formula published as
+   * an image, or `image` for a picture set in a line of text.
+   */
   alt: string;
   url: string;
 }
@@ -60,8 +63,8 @@ const LOADS_AT_ONCE = 4;
  * a PNG, JPEG, GIF, or WebP by its opening bytes. An address linked more than once is
  * loaded once per call and its picture shown at the first link the window holds. Loads start
  * in reading order, a few at a time; if one throws, no more start and this rejects with its
- * error. A formula's image inside a link's text is not loaded: a picture there would cut the
- * link in two.
+ * error. An image inside a link's text, a formula's or a symbol's, is not loaded: a picture
+ * there would cut the link in two.
  *
  * To page a long document, pass the whole Markdown and a `window` of it, not a slice: a
  * slice can start inside a code block or cut a link in two. An image belongs to the window
