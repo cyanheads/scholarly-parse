@@ -27,6 +27,7 @@ import {
   superscript,
 } from '../../render/inline.js';
 import { type LatexmlContext, SKIP_TAGS } from './context.js';
+import { hasContent, textInLine, warnDrawing } from './drawings.js';
 
 /** Inline Markdown for a list of nodes, spacing intact. */
 export function inlineMarkdown(nodes: Node[], ctx: LatexmlContext): string {
@@ -56,6 +57,11 @@ function inlineNode(node: Node, ctx: LatexmlContext): string {
   const inner = () => inlineMarkdown(childNodes(node), ctx);
 
   if (tag === 'math') return inlineMath(domMathTex(node));
+  if (tag === 'svg') {
+    const pieces = textInLine(node);
+    if (!pieces && hasContent(node)) warnDrawing(node, ctx);
+    return (pieces ?? []).map((piece) => inlineMarkdown(childNodes(piece), ctx)).join(' ');
+  }
   // LaTeXML's marker for a macro it could not expand holds only the macro's name
   // (`\argmax`, `{inparablank}`); the content around it is converted as usual.
   if (hasClass(node, 'ltx_ERROR')) return '';
@@ -66,14 +72,14 @@ function inlineNode(node: Node, ctx: LatexmlContext): string {
       : '';
   }
   if (hasClass(node, 'ltx_font_bold') || tag === 'b' || tag === 'strong')
-    return emphasis(inner(), '**');
+    return emphasized(node, '**', ctx);
   if (
     hasClass(node, 'ltx_font_italic') ||
     hasClass(node, 'ltx_emph') ||
     tag === 'em' ||
     tag === 'i'
   ) {
-    return emphasis(inner(), '*');
+    return emphasized(node, '*', ctx);
   }
   if ((hasClass(node, 'ltx_font_typewriter') && tag !== 'a') || tag === 'code' || tag === 'tt') {
     // A typewriter link (`\url` sets its anchor in typewriter) keeps its link; typewriter text is code.
@@ -114,6 +120,52 @@ function inlineNode(node: Node, ctx: LatexmlContext): string {
     default:
       return inner();
   }
+}
+
+/** The class of text set back to the plain face inside each kind of emphasis: `{\bfseries A. \mdseries B}` nests B in A. */
+const PLAIN_FACE = { '*': 'ltx_font_upright', '**': 'ltx_font_medium' } as const;
+
+/** What reads as emphasis of its own. */
+const EMPHASIZED = '.ltx_font_bold, .ltx_font_italic, .ltx_emph, b, em, i, strong';
+
+/** An element's content between emphasis markers, but for the parts straight in it that are set back to the plain face. */
+function emphasized(element: Element, marker: '*' | '**', ctx: LatexmlContext): string {
+  let out = '';
+  let run: Node[] = [];
+  const flush = () => {
+    if (run.length > 0) out += emphasis(inlineMarkdown(run, ctx), marker);
+    run = [];
+  };
+  for (const child of childNodes(element)) {
+    if (isElement(child) && hasClass(child, PLAIN_FACE[marker]) && standsApart(child)) {
+      flush();
+      out += inlineNode(child, ctx);
+    } else run.push(child);
+  }
+  flush();
+  return out;
+}
+
+/**
+ * Whether a part set back to the plain face can be written outside the emphasis around it.
+ * Code looks the same inside it, and emphasis in the part needs a space on each side: the
+ * markers of two spans that touch read as one run.
+ */
+function standsApart(part: Element): boolean {
+  if (hasClass(part, 'ltx_font_typewriter')) return false;
+  if (!part.matches(EMPHASIZED) && !part.querySelector(EMPHASIZED)) return true;
+  const spaced = (inside: string, outside: string) => /\s/.test(inside) || /\s/.test(outside);
+  return (
+    spaced(edgeOf(part, 'firstChild'), edgeOf(part.previousSibling, 'lastChild')) &&
+    spaced(edgeOf(part, 'lastChild'), edgeOf(part.nextSibling, 'firstChild'))
+  );
+}
+
+/** The character at one end of a node's text, a space where it has none. */
+function edgeOf(node: Node | null, side: 'firstChild' | 'lastChild'): string {
+  let at = node;
+  while (at?.[side]) at = at[side];
+  return (at?.textContent ?? '').at(side === 'firstChild' ? 0 : -1) ?? ' ';
 }
 
 /**

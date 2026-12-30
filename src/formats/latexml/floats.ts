@@ -2,7 +2,7 @@
  * @fileoverview LaTeXML floats → figure and table blocks. A float's caption and content
  * decide what it is, not its tag, and each picture and tabular in it belongs to the
  * innermost caption that covers it. A picture set outside any float is a figure too when
- * it stands alone.
+ * it stands alone, and a table's caption in a float of its own names the table beside it.
  * @module src/formats/latexml/floats
  */
 
@@ -10,6 +10,7 @@ import {
   childNodes,
   childWhere,
   hasClass,
+  isElement,
   resolveUrl,
   tagOf,
   textOfElement,
@@ -18,10 +19,20 @@ import { readHtmlTable } from '../../html/tables.js';
 import type { Block, FigureBlock, TableBlock } from '../../model/document.js';
 import { append } from '../../model/extremes.js';
 import { groupBy } from '../../model/lists.js';
-import { truncatedGridMessage } from '../../model/table-grid.js';
+import { tableName, truncatedGridMessage } from '../../model/table-grid.js';
 import { escapeInline } from '../../render/escape.js';
 import { image } from '../../render/inline.js';
 import type { LatexmlContext } from './context.js';
+import {
+  drawingsIn,
+  type FlowReader,
+  framedBox,
+  framedText,
+  isDrawn,
+  isInCell,
+  textInLine,
+  warnDrawing,
+} from './drawings.js';
 import { inlineRun, inlineText } from './inline.js';
 
 /**
@@ -94,10 +105,11 @@ const GRAPHICS = 'img, object.ltx_graphics';
 
 /** The graphics in `element`, itself included, in order. Those drawn into an `<svg>` are parts of its drawing. */
 export function graphicsIn(element: Element): Element[] {
-  const graphics = element.matches(GRAPHICS)
-    ? [element]
-    : Array.from(element.querySelectorAll(GRAPHICS));
-  return graphics.filter((graphic) => !graphic.closest('svg'));
+  if (element.matches(GRAPHICS)) return [element];
+  if (tagOf(element) === 'svg') return [];
+  return Array.from(element.querySelectorAll(GRAPHICS)).filter(
+    (graphic) => !isDrawn(graphic, element),
+  );
 }
 
 /** A graphic and the address of its picture. */
@@ -159,53 +171,123 @@ export function isAlgorithm(float: Element): boolean {
   );
 }
 
-/**
- * The blocks of a figure or table float: tables for one that holds a tabular and no image,
- * or that the source calls a table, else a figure ({@link pictureBlocks}). A subtable
- * panel's caption names its table.
- */
-export function floatBlocks(float: Element, ctx: LatexmlContext): Block[] {
-  const graphics = Array.from(float.querySelectorAll(GRAPHICS));
-  const tabulars = topTabulars(float);
-  const panels = panelsOf(float);
-  const isTable =
-    graphics.length === 0 || hasClass(float, 'ltx_table') || /ltx_tag_table/.test(tagClass(float));
-  if (tabulars.length === 0 || !isTable)
-    return pictureBlocks(float, { graphics, panels, tabulars }, ctx);
-
-  if (tabulars.every((tabular) => panels.ownerOf(tabular) === float))
-    return tables(tabulars, namedBy(float, ctx), ctx);
-  /** What a caption already written belongs to. */
-  const named = new Set([float]);
-  return [
-    ...captionHead(float, ctx),
-    ...tabulars.map((tabular) => {
-      const owner = panels.ownerOf(tabular);
-      if (named.has(owner)) return table(tabular, ctx);
-      named.add(owner);
-      return table(tabular, ctx, namedBy(owner, ctx));
-    }),
-  ];
+/** Whether the source calls a float a table. */
+function isTableFloat(float: Element): boolean {
+  return hasClass(float, 'ltx_table') || /ltx_tag_table/.test(tagClass(float));
 }
 
-/** What a figure float holds. */
-interface FigureContent {
+/** What a float holds. */
+interface FloatContent {
+  drawings: Element[];
   graphics: Element[];
   panels: Panels;
+  readFlow: FlowReader;
   tabulars: Element[];
 }
 
 /**
+ * The blocks of a figure or table float: tables for one that holds a tabular and no image
+ * or drawing, or that the source calls a table ({@link tableBlocks}), else a figure
+ * ({@link pictureBlocks}).
+ */
+export function floatBlocks(float: Element, ctx: LatexmlContext, readFlow: FlowReader): Block[] {
+  const graphics = graphicsIn(float);
+  const drawings = drawingsIn(float);
+  const content = {
+    drawings,
+    graphics,
+    panels: panelsOf(float),
+    readFlow,
+    tabulars: topTabulars(float),
+  };
+  const isTable = graphics.length + drawings.length === 0 || isTableFloat(float);
+  return content.tabulars.length > 0 && isTable
+    ? tableBlocks(float, content, ctx)
+    : pictureBlocks(float, content, ctx);
+}
+
+/**
+ * A table float: its tabulars, named by its caption when that covers them all, else by the
+ * captions of the panels around them, with the float's own heading them. A captioned panel
+ * beside them that holds no tabular is a figure, or the caption of the tabular next to it.
+ */
+function tableBlocks(
+  float: Element,
+  { drawings, graphics, panels, readFlow, tabulars }: FloatContent,
+  ctx: LatexmlContext,
+): Block[] {
+  const { captioned, list, ownerOf } = panels;
+  const owners = new Set(tabulars.map(ownerOf));
+  const pictures = groupBy(picturesOf(graphics, ctx), ({ graphic }) => ownerOf(graphic));
+  const beside = new Set(
+    list.filter((panel) => captioned.has(panel) && !owners.has(panel) && !isInCell(panel, float)),
+  );
+  const coversAll = owners.size === 1 && owners.has(float);
+  const blocks: Block[] = coversAll ? [] : captionHead(float, ctx);
+  /** What a caption already written belongs to. */
+  const named = new Set(coversAll ? [] : [float]);
+  const top = new Set(tabulars);
+  for (const element of Array.from(float.querySelectorAll('figure, .ltx_tabular'))) {
+    if (top.has(element)) {
+      const owner = ownerOf(element);
+      const name = named.has(owner) ? {} : namedBy(owner, ctx);
+      named.add(owner);
+      addBlocks(blocks, [table(element, ctx, name)], ctx);
+    } else if (beside.has(element)) {
+      const shown = pictures.get(element);
+      addBlocks(
+        blocks,
+        shown ? [figure(namedBy(element, ctx), shown)] : captionAlone(element, ctx),
+        ctx,
+      );
+    }
+  }
+  append(blocks, drawnBlocks(drawings, readFlow, ctx));
+  return blocks;
+}
+
+/** A float or captioned panel that shows nothing: a figure of its name, or a table waiting for its rows. */
+function captionAlone(float: Element, ctx: LatexmlContext): Block[] {
+  const named = namedBy(float, ctx);
+  if (!named.label && !named.caption) return [figure(named)];
+  if (!isTableFloat(float) || drawingsIn(float).length + graphicsIn(float).length > 0)
+    return [figure(named)];
+  const alone: TableBlock = {
+    type: 'table',
+    ...named,
+    headerRows: 0,
+    rows: [],
+    unextractable: 'no-rows',
+  };
+  ctx.captionTables.add(alone);
+  return [alone];
+}
+
+/** The frames of prose among `drawings`, and the words of a drawing with one piece of text. The others are left out, with a warning. */
+function drawnBlocks(
+  drawings: readonly Element[],
+  readFlow: FlowReader,
+  ctx: LatexmlContext,
+): Block[] {
+  return drawings.flatMap((svg) => {
+    if (framedText(svg)) return [framedBox(svg, ctx, readFlow)];
+    if (!textInLine(svg)) warnDrawing(svg, ctx);
+    return [];
+  });
+}
+
+/**
  * A figure float: the figure, then its panels, each with its pictures and any caption of
- * its own, then the tables its caption covers. A picture in a captioned panel is that
- * panel's alone. A float or captioned panel shows the pictures straight in it, or with
+ * its own, and the tables its caption covers, in order. A picture in a captioned panel is
+ * that panel's alone. A float or captioned panel shows the pictures straight in it, or with
  * none there, those of the first uncaptioned panel it covers; each other uncaptioned panel
  * is a figure with only its pictures. A float with no picture and no caption of its own
- * only sets its panels side by side, and they stand without it.
+ * only sets what it holds side by side, and that stands without it. Prose in a frame, and
+ * the text of a float with nothing else in it, follow the caption that covers them.
  */
 function pictureBlocks(
   float: Element,
-  { graphics, panels, tabulars }: FigureContent,
+  { drawings, graphics, panels, readFlow, tabulars }: FloatContent,
   ctx: LatexmlContext,
 ): Block[] {
   const { captioned, list, ownerOf, panelOf } = panels;
@@ -217,23 +299,40 @@ function pictureBlocks(
     pictures.delete(panel);
   }
   const tabularsBy = groupBy(tabulars, ownerOf);
+  const drawingsBy = groupBy(drawings, ownerOf);
   // A tabular holding no text only lays the images out. The figure shows those of any other.
-  const besidePictures = (owner: Element) =>
-    (tabularsBy.get(owner) ?? [])
-      .filter(textOfElement)
-      .map((tabular) => table(tabular, ctx, {}, inlineText));
-
-  const named = namedBy(float, ctx);
-  const own = pictures.get(float);
-  const inPanels = list.flatMap((panel): Block[] => {
+  const besidePictures = (some: readonly Element[]) =>
+    some.filter(textOfElement).map((tabular) => table(tabular, ctx, {}, inlineText));
+  const drawn = (owner: Element) => drawnBlocks(drawingsBy.get(owner) ?? [], readFlow, ctx);
+  const panelBlocks = (panel: Element): Block[] => {
     const shown = pictures.get(panel);
     if (!captioned.has(panel)) return shown ? [figure(namedBy(panel, ctx), shown)] : [];
     const set = tabularsBy.get(panel);
-    if (set && !shown) return tables(set, namedBy(panel, ctx), ctx);
-    return [figure(namedBy(panel, ctx), shown), ...besidePictures(panel)];
-  });
-  const onlyPanels = inPanels.length > 0 && !own && !named.label && !named.caption;
-  return [...(onlyPanels ? [] : [figure(named, own)]), ...inPanels, ...besidePictures(float)];
+    if (shown) return [figure(namedBy(panel, ctx), shown), ...besidePictures(set ?? [])];
+    return set ? tables(set, namedBy(panel, ctx), ctx) : captionAlone(panel, ctx);
+  };
+
+  const parts: Block[] = [];
+  const own = new Set(tabularsBy.get(float));
+  const inOrder = own.size > 0 ? float.querySelectorAll('figure, .ltx_tabular') : list;
+  for (const element of Array.from(inOrder)) {
+    if (own.has(element)) addBlocks(parts, besidePictures([element]), ctx);
+    else if (tagOf(element) === 'figure')
+      addBlocks(parts, [...panelBlocks(element), ...drawn(element)], ctx);
+  }
+  const shown = pictures.get(float);
+  if (!shown && list.length + tabulars.length + drawings.length === 0) {
+    // A prompt or a listing set in a float with no environment of its own.
+    const text = readFlow(
+      childNodes(float).filter((node) => !isElement(node) || !isCaption(node)),
+      ctx,
+    );
+    return text.length > 0 ? [figure(namedBy(float, ctx)), ...text] : captionAlone(float, ctx);
+  }
+  const named = namedBy(float, ctx);
+  const frames = drawn(float);
+  const onlySets = !shown && !named.label && !named.caption && parts.length + frames.length > 0;
+  return [...(onlySets ? [] : [figure(named, shown)]), ...parts, ...frames];
 }
 
 /** What LaTeXML writes as an image's `alt` when the source describes nothing. */
@@ -267,21 +366,41 @@ export function looseFigure(graphics: readonly Element[], ctx: LatexmlContext): 
   return [loose];
 }
 
-/**
- * Add `more` to `blocks`. A picture set in the text straight before a figure that has a
- * caption and no picture is that figure's: `\captionof` writes the two apart.
- */
+/** Add `more` to `blocks`, a caption set apart from what it names joined to it ({@link joined}). */
 export function addBlocks(blocks: Block[], more: readonly Block[], ctx: LatexmlContext): void {
-  const last = blocks.at(-1);
   const [first, ...rest] = more;
-  const joins =
-    last?.type === 'figure' &&
-    ctx.looseFigures.has(last) &&
-    first?.type === 'figure' &&
-    !first.href &&
-    (first.label || first.caption);
-  if (joins) blocks.pop();
-  append(blocks, joins ? [{ ...first, ...last }, ...rest] : more);
+  const one = first && joined(blocks.at(-1), first, ctx);
+  if (one) blocks.pop();
+  append(blocks, one ? [one, ...rest] : more);
+}
+
+/**
+ * The one block that `last` and the block straight after it make where the source sets a
+ * caption apart from what it names (`\captionof`, or a float with only a caption in it): a
+ * picture set in the text before its caption, or a table on either side of its own.
+ */
+function joined(last: Block | undefined, next: Block, ctx: LatexmlContext): Block | undefined {
+  if (last?.type === 'figure' && ctx.looseFigures.has(last)) {
+    if (next.type === 'table' && ctx.captionTables.delete(next))
+      return { ...last, ...nameOf(next) };
+    if (next.type === 'figure' && !next.href && (next.label || next.caption))
+      return { ...next, ...last };
+  }
+  if (last?.type !== 'table' || next.type !== 'table') return;
+  const [caption, rows] = ctx.captionTables.has(next) ? [next, last] : [last, next];
+  if (rows.label || rows.caption || !ctx.captionTables.delete(caption)) return;
+  return { ...rows, ...nameOf(caption) };
+}
+
+/** What a table is called by. */
+function nameOf({ caption, id, label }: TableBlock): Named {
+  return { ...(id && { id }), ...(label && { label }), ...(caption && { caption }) };
+}
+
+/** Report each table that is still a caption alone at the page's end. */
+export function warnCaptionTables(ctx: LatexmlContext): void {
+  for (const { id, label } of ctx.captionTables)
+    ctx.diag.warn('table-unextractable', `${tableName(label)} has no rows`, id);
 }
 
 /** Tabulars one caption covers, as tables: the first carries it. */
@@ -316,7 +435,7 @@ export function table(
     ctx.gridBudget,
     { boldHeaders: true },
   );
-  const name = `Table ${named.label ?? ''}`.trim();
+  const name = tableName(named.label);
   if (truncated) ctx.diag.warn('truncated-input', truncatedGridMessage(name), named.id);
   if (rows.length === 0) ctx.diag.warn('table-unextractable', `${name} has no rows`, named.id);
   return {

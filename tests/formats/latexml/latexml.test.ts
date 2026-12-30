@@ -3,7 +3,8 @@
  * when an unclosed inline element swallows the sections after it, floats LaTeXML writes
  * as spans, subfigure and subtable panels, a bare tabular used as a spacer, an abstract
  * set as a section, entity-written text, `\url` links, MathML with no TeX, text split
- * across spans, and front matter at document size.
+ * across spans, drawings (frames of prose and diagrams), captions set apart from their
+ * tables, and front matter at document size.
  * @module tests/formats/latexml/latexml.test
  */
 import { describe, expect, it } from 'vitest';
@@ -225,6 +226,21 @@ describe('sections and floats', () => {
     expect(blocks(document.body)).toMatchObject([
       { caption: 'Question types.', label: 'Figure 2', type: 'figure' },
       { headerRows: 0, rows: [['What?', 'Quoi? (fra)']], type: 'table' },
+    ]);
+  });
+
+  it('keeps the text of a figure that holds nothing else, after its caption', async () => {
+    // 2604.21816v1 sets its Algorithm 1 in a figure as a bold line over a verbatim.
+    const document = await parse(
+      page(
+        `<figure id="F1" class="ltx_figure"><p class="ltx_p">Algorithm 1.</p><pre class="ltx_verbatim">a <- 1
+b <- 2</pre><figcaption><span class="ltx_tag">Figure 1: </span>A pass.</figcaption></figure>`,
+      ),
+    );
+    expect(blocks(document.body)).toEqual([
+      { caption: 'A pass.', id: 'F1', label: 'Figure 1', type: 'figure' },
+      { text: 'Algorithm 1.', type: 'paragraph' },
+      { text: 'a <- 1\nb <- 2', type: 'code' },
     ]);
   });
 
@@ -628,6 +644,232 @@ describe('sections and floats', () => {
     });
   });
 
+  describe('drawings', () => {
+    const piece = (content: string) =>
+      `<g><foreignObject><span class="ltx_foreignobject_content">${content}</span></foreignObject></g>`;
+    const minipage = (content: string) =>
+      `<span class="ltx_inline-block ltx_minipage">${content}</span>`;
+    const spanPara = (content: string) => `<span class="ltx_p">${content}</span>`;
+    const drawing = (id: string, content: string) =>
+      `<span class="ltx_inline-block"><svg id="${id}" class="ltx_picture"><g><path d="M 0 0"></path>${content}</g></svg></span>`;
+    const diagram = (id: string) =>
+      drawing(
+        id,
+        `${['Encoder', 'Decoder', 'Loss', 'Data'].map(piece).join('')}${piece('<img src="thumb.png">')}`,
+      );
+    const leftOut = (where: string) => ({
+      code: 'unhandled-element',
+      message: 'A drawing (SVG) is left out, with the text set in it',
+      where,
+    });
+    const warningsOf = (document: ScholarlyDocument) =>
+      document.diagnostics.warnings.filter(({ code }) => code === 'unhandled-element');
+
+    it('reads the prose a frame is drawn around, where the frame stands (#103)', async () => {
+      // 2507.04023v3 frames its findings so, 2612.44828v1 its prompts.
+      const framed = drawing(
+        'S5.p2.pic1',
+        piece(minipage(spanPara('<span class="ltx_font_bold">Finding 1</span>'))) +
+          piece(
+            minipage(
+              `${spanPara('Models degrade.')}${spanPara('They must:')}
+              <span class="ltx_enumerate"><span class="ltx_item"><span class="ltx_tag ltx_tag_item">1. </span>
+              <span class="ltx_para">${spanPara('Read.')}</span></span></span>
+              <span class="ltx_description"><span class="ltx_item"><span class="ltx_tag ltx_tag_item"><span class="ltx_font_bold">C01</span></span></span>
+              <span class="ltx_item"><span class="ltx_para">${spanPara('Why?')}</span></span></span>`,
+            ),
+          ),
+      );
+      const document = await parse(
+        page(
+          `<div class="ltx_para"><p class="ltx_p">Before.</p></div><div class="ltx_para">${framed}</div>
+          <div class="ltx_para"><p class="ltx_p">After.</p></div>`,
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { text: 'Before.', type: 'paragraph' },
+        {
+          blocks: [
+            { text: '**Finding 1**', type: 'paragraph' },
+            { text: 'Models degrade.', type: 'paragraph' },
+            { text: 'They must:', type: 'paragraph' },
+            { items: [[{ text: 'Read.', type: 'paragraph' }]], ordered: true, type: 'list' },
+            {
+              items: [[{ text: '**C01** — Why?', type: 'paragraph' }]],
+              ordered: false,
+              type: 'list',
+            },
+          ],
+          id: 'S5.p2.pic1',
+          sections: [],
+          type: 'box',
+        },
+        { text: 'After.', type: 'paragraph' },
+      ]);
+      expect(document.diagnostics.warnings).toEqual([]);
+    });
+
+    it('follows a figure’s caption with the frames in it, a picture inside one included', async () => {
+      const framed = drawing('F7.pic1', piece(minipage(spanPara('You are a judge.'))));
+      const pictured = drawing(
+        'F8.pic1',
+        piece(minipage(`${spanPara('See:')}<figure class="ltx_figure"><img src="a.png"></figure>`)),
+      );
+      const figure = (id: string, label: string, content: string) =>
+        `<figure id="${id}" class="ltx_figure">${content}<figcaption><span class="ltx_tag">${label}: </span>A prompt.</figcaption></figure>`;
+      const document = await parse(
+        page(figure('F7', 'Figure 7', framed) + figure('F8', 'Figure 8', pictured)),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'A prompt.', id: 'F7', label: 'Figure 7', type: 'figure' },
+        {
+          blocks: [{ text: 'You are a judge.', type: 'paragraph' }],
+          id: 'F7.pic1',
+          sections: [],
+          type: 'box',
+        },
+        { caption: 'A prompt.', id: 'F8', label: 'Figure 8', type: 'figure' },
+        {
+          blocks: [
+            { text: 'See:', type: 'paragraph' },
+            { href: 'a.png', type: 'figure' },
+          ],
+          id: 'F8.pic1',
+          sections: [],
+          type: 'box',
+        },
+      ]);
+    });
+
+    it('leaves a diagram out with a warning, its thumbnails no pictures of the figure (#129)', async () => {
+      // 2607.26304v1: a TikZ figure with four small images set in it.
+      const document = await parse(
+        page(
+          `<figure id="F1" class="ltx_figure">${diagram('F1.pic1')}<figcaption><span class="ltx_tag">Figure 1: </span>Overview.</figcaption></figure>
+          <div class="ltx_para">${diagram('p1.pic1')}</div>
+          <div class="ltx_para"><p class="ltx_p">Text ${drawing('p2.pic1', '')} on.</p></div>`,
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { caption: 'Overview.', id: 'F1', label: 'Figure 1', type: 'figure' },
+        { text: 'Text on.', type: 'paragraph' },
+      ]);
+      expect(warningsOf(document)).toEqual([leftOut('F1.pic1'), leftOut('p1.pic1')]);
+    });
+
+    it('keeps the number set in a circle in its sentence', async () => {
+      // 2612.46607v1 points at the parts of its Figure 1 so.
+      const document = await parse(
+        page(
+          `<div class="ltx_para"><p class="ltx_p">The decoder (component ${drawing('p1.pic1', piece('1'))} in Figure 1).</p></div>`,
+        ),
+      );
+      expect(blocks(document.body)).toEqual([
+        { text: 'The decoder (component 1 in Figure 1).', type: 'paragraph' },
+      ]);
+      expect(document.diagnostics.warnings).toEqual([]);
+    });
+
+    it('reads frames in frames in time linear in their text', async () => {
+      const nested = (n: number) => {
+        let content = spanPara('word '.repeat(n));
+        for (let depth = 0; depth < 20; depth++)
+          content = drawing(`d${depth}`, piece(minipage(content)));
+        return page(`<div class="ltx_para">${content}</div>`);
+      };
+      await expectLinear(nested, parse, { from: 2_000, to: 32_000 });
+    });
+  });
+
+  describe('a caption in a float of its own (#104)', () => {
+    const tabular = (cell: string) =>
+      `<table class="ltx_tabular"><tbody><tr><td class="ltx_td">${cell}</td></tr></tbody></table>`;
+    const captionOnly = (id: string, label: string, content = '') =>
+      `<figure id="${id}" class="ltx_table">${content}<figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_table">${label}: </span>Cap.</figcaption></figure>`;
+    const read = (id: string, label: string, cell: string) => ({
+      caption: 'Cap.',
+      headerRows: 0,
+      id,
+      label,
+      rows: [[cell]],
+      type: 'table',
+    });
+    const bodyOf = async (content: string) => blocks((await parse(page(content))).body);
+
+    it('names the table on either side of it', async () => {
+      // 2612.40097v1 sets each table's caption after it, 2612.40092v1 before it.
+      expect(await bodyOf(tabular('a') + captionOnly('T1', 'Table 1'))).toEqual([
+        read('T1', 'Table 1', 'a'),
+      ]);
+      expect(
+        await bodyOf(
+          captionOnly('T1', 'Table 1') +
+            tabular('a') +
+            captionOnly('T2', 'Table 2') +
+            tabular('b') +
+            tabular('c'),
+        ),
+      ).toEqual([
+        read('T1', 'Table 1', 'a'),
+        read('T2', 'Table 2', 'b'),
+        { headerRows: 0, rows: [['c']], type: 'table' },
+      ]);
+    });
+
+    it('names the table in the next cell of a figure float', async () => {
+      expect(
+        await bodyOf(
+          `<figure class="ltx_figure"><div>${captionOnly('T1', 'Table 1')}</div><div>${tabular('a')}</div>
+          <figure id="F2" class="ltx_figure"><img src="a.png"><figcaption><span class="ltx_tag">Figure 2: </span>Fig.</figcaption></figure></figure>`,
+        ),
+      ).toEqual([
+        read('T1', 'Table 1', 'a'),
+        { caption: 'Fig.', href: 'a.png', id: 'F2', label: 'Figure 2', type: 'figure' },
+      ]);
+    });
+
+    it('stays a table with no rows where none is beside it, and warns', async () => {
+      const document = await parse(
+        page(
+          `${tabular('a')}<div class="ltx_para"><p class="ltx_p">Text.</p></div>${captionOnly('T1', 'Table 1')}`,
+        ),
+      );
+      expect(blocks(document.body).at(-1)).toEqual({
+        caption: 'Cap.',
+        headerRows: 0,
+        id: 'T1',
+        label: 'Table 1',
+        rows: [],
+        type: 'table',
+        unextractable: 'no-rows',
+      });
+      expect(document.diagnostics.warnings).toEqual([
+        { code: 'table-unextractable', message: 'Table 1 has no rows', where: 'T1' },
+      ]);
+    });
+
+    it('keeps the figure set beside a table in one float (#128)', async () => {
+      const panel = `<figure id="F2" class="ltx_figure ltx_figure_panel"><img src="a.png"><figcaption><span class="ltx_tag">Figure 2: </span>Fig.</figcaption></figure>`;
+      const shown = {
+        caption: 'Fig.',
+        href: 'a.png',
+        id: 'F2',
+        label: 'Figure 2',
+        type: 'figure',
+      };
+      expect(
+        await bodyOf(
+          `<figure class="ltx_table"><div>${captionOnly('T1', 'Table 1', tabular('a'))}</div><div>${panel}</div></figure>`,
+        ),
+      ).toEqual([read('T1', 'Table 1', 'a'), shown]);
+      // The table's caption on the float itself.
+      expect(await bodyOf(captionOnly('T1', 'Table 1', panel + tabular('a')))).toEqual([
+        shown,
+        read('T1', 'Table 1', 'a'),
+      ]);
+    });
+  });
+
   it('heads a theorem box with its label and title, not the punctuation set after them', async () => {
     const box = (tag: string, style: string, name = '') =>
       `<div class="ltx_theorem"><h6 class="ltx_title ltx_runin ltx_title_theorem"><span class="ltx_tag ltx_tag_theorem">
@@ -834,6 +1076,40 @@ describe('MathML with no TeX', () => {
       page(`<div class="ltx_para"><p class="ltx_p">Value ${deep} is measured.</p></div>`),
     );
     expect(blocks(document.body)).toEqual([{ text: 'Value $x$ is measured.', type: 'paragraph' }]);
+  });
+});
+
+describe('a face set back inside emphasis', () => {
+  const texts = async (content: string) =>
+    blocks(
+      (await parse(page(`<div class="ltx_para"><p class="ltx_p">${content}</p></div>`))).body,
+    ).map((block) => block.type === 'paragraph' && block.text);
+
+  it('ends the bold or the italics where the source sets the plain face back', async () => {
+    // 2612.40073v1 opens each caption in bold so; 2612.45123v1 defines terms upright in italics.
+    expect(
+      await texts(
+        '<span class="ltx_font_bold">Fixed recipe.<span class="ltx_font_medium"> Settings of all runs.</span></span>',
+      ),
+    ).toEqual(['**Fixed recipe.** Settings of all runs.']);
+    expect(
+      await texts(
+        '<em class="ltx_emph ltx_font_italic">The <span class="ltx_font_upright">depth estimate</span> is</em>',
+      ),
+    ).toEqual(['*The* depth estimate *is*']);
+  });
+
+  it('keeps code, and emphasis with no space around it, inside', async () => {
+    expect(
+      await texts(
+        '<em class="ltx_emph">run <span class="ltx_font_typewriter ltx_font_upright">x</span> now</em>',
+      ),
+    ).toEqual(['*run `x` now*']);
+    expect(
+      await texts(
+        '<em class="ltx_emph">“<span class="ltx_font_bold ltx_font_upright">no</span>”</em>',
+      ),
+    ).toEqual(['*“**no**”*']);
   });
 });
 

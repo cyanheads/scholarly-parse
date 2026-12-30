@@ -180,6 +180,30 @@ The two-phase design preserves the agent’s ability to discover tools (summarie
 
 Algorithm 1 gives the pseudocode of a single Tool Attention pass, executed inside the `before_model` middleware hook.
 
+**Algorithm 1.** Tool Attention (per-turn middleware pass).
+
+```
+Inputs:   query q, state state_t, tool catalog
+          M = {(t_i, s_i, schema_i, pre_i)},
+          encoder phi, threshold theta, top-k k, summary pool S
+Outputs:  decorated prompt with (S, active full-schemas),
+          active set A_t
+
+ 1  e_q <- phi(q)
+ 2  for each t_i in M:  scores[i] <- cosine(e_q, e_{t_i})
+ 3  candidates <- { i : scores[i] >= theta
+                      AND state_t |= pre_i }
+ 4  A_t <- top-k(candidates by scores)
+ 5  full_schemas <- [ schema_i for i in A_t ]
+                   # lazy-load from registry
+ 6  prompt <- render(system, S, full_schemas, history, q)
+ 7  emit prompt to model
+ 8  if model emits tool call c not in A_t:
+        reject c, return "tool <c> not available"
+        # hallucination gate
+ 9  return A_t
+```
+
 Lines 1–4 compute the gated active set. Lines 5–6 render the prompt using the two-phase layout. Line 8 is the *hallucination rejection gate*: if the model tries to call a tool that was not promoted this turn (because it saw the summary but not the full schema), the middleware rejects the call and returns a structured error, prompting the model to either ask clarifying questions or accept the available tools. This gate is what makes aggressive gating safe—any false negative at the routing layer is caught deterministically downstream.
 
 ### 4.6 Complexity

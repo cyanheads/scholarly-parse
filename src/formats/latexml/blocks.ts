@@ -31,6 +31,7 @@ import { trimTrailing } from '../../model/trailing.js';
 import { escapeInline } from '../../render/escape.js';
 import { collapseInline, emphasis, joinInlineSeams } from '../../render/inline.js';
 import { type LatexmlContext, SKIP_TAGS } from './context.js';
+import { framedBox, framedText } from './drawings.js';
 import {
   addBlocks,
   captionHead,
@@ -64,14 +65,26 @@ const BLOCK_TAGS: ReadonlySet<string> = new Set([
   'ul',
 ]);
 
+/** Lists, which LaTeXML writes as spans in inline context: in a frame, or in a paragraph it left open. */
+const LIST_CLASSES = ['ltx_itemize', 'ltx_enumerate', 'ltx_description'];
+
+/** Whether an element is a list by its class, whatever its tag. */
+function isClassedList(element: Element): boolean {
+  return LIST_CLASSES.some((name) => hasClass(element, name));
+}
+
 /** True for anything that must not be flattened into a sentence. */
 function isBlock(element: Element): boolean {
+  if (tagOf(element) === 'svg') return framedText(element) !== undefined;
   return (
     BLOCK_TAGS.has(tagOf(element)) ||
     isFloat(element) ||
     hasClass(element, 'ltx_tabular') ||
     hasClass(element, 'ltx_equation') ||
-    hasClass(element, 'ltx_equationgroup')
+    hasClass(element, 'ltx_equationgroup') ||
+    isClassedList(element) ||
+    // A frame's paragraphs are spans too.
+    (hasClass(element, 'ltx_p') && element.closest('svg') !== null)
   );
 }
 
@@ -82,7 +95,10 @@ function isBlock(element: Element): boolean {
 function holdsBlock(element: Element, ctx: LatexmlContext): boolean {
   const known = ctx.blockHolders.get(element);
   if (known !== undefined) return known;
-  const holds = childElements(element).some((child) => isBlock(child) || holdsBlock(child, ctx));
+  // A drawing that is no frame is read as a piece of its line, whatever is set in it.
+  const holds = childElements(element).some(
+    (child) => isBlock(child) || (tagOf(child) !== 'svg' && holdsBlock(child, ctx)),
+  );
   ctx.blockHolders.set(element, holds);
   return holds;
 }
@@ -146,7 +162,7 @@ function walk(nodes: Node[], flow: Flow, ctx: LatexmlContext): void {
     } else if (!isNote(node) && isBlock(node)) {
       flushRun(flow, ctx);
       addBlocks(flow.blocks, renderBlock(node, ctx), ctx);
-    } else if (!isNote(node) && tagOf(node) !== 'math' && holdsBlock(node, ctx)) {
+    } else if (!isNote(node) && !['math', 'svg'].includes(tagOf(node)) && holdsBlock(node, ctx)) {
       walk(childNodes(node), flow, ctx);
     } else {
       addToRun(flow, inlineMarkdown([node], ctx));
@@ -165,6 +181,7 @@ export function flowBlocks(nodes: Node[], ctx: LatexmlContext): Block[] {
 
 function renderBlock(element: Element, ctx: LatexmlContext): Block[] {
   const tag = tagOf(element);
+  if (tag === 'svg') return [framedBox(element, ctx, flowBlocks)];
   if (hasClass(element, 'ltx_pagination') || tag === 'hr') return [];
   if (hasClass(element, 'ltx_equation') || hasClass(element, 'ltx_equationgroup'))
     return equations(element);
@@ -172,7 +189,7 @@ function renderBlock(element: Element, ctx: LatexmlContext): Block[] {
     return [theorem(element, ctx)];
   if (hasClass(element, 'ltx_listing')) return nonEmpty(listing(element));
   if (isFloat(element)) {
-    if (!isAlgorithm(element)) return floatBlocks(element, ctx);
+    if (!isAlgorithm(element)) return floatBlocks(element, ctx, flowBlocks);
     const code = listing(element.querySelector('.ltx_listing') ?? element);
     return [...captionHead(element, ctx), ...nonEmpty(code)];
   }
@@ -181,8 +198,8 @@ function renderBlock(element: Element, ctx: LatexmlContext): Block[] {
     if (!textOfElement(element) && !element.querySelector('img, math')) return [];
     return [table(element, ctx)];
   }
-  if (tag === 'ul' || tag === 'ol') return listBlock(element, ctx);
-  if (tag === 'dl') return descriptionList(element, ctx);
+  if (tag === 'dl' || hasClass(element, 'ltx_description')) return descriptionList(element, ctx);
+  if (tag === 'ul' || tag === 'ol' || isClassedList(element)) return listBlock(element, ctx);
   if (tag === 'pre') {
     const text = (element.textContent ?? '').replace(/^\n/, '').trimEnd();
     return text ? [{ text, type: 'code' }] : [];
@@ -309,7 +326,9 @@ function listBlock(element: Element, ctx: LatexmlContext): Block[] {
   const items: Block[][] = [];
   let custom = false;
   let expected = 1;
-  for (const item of childElements(element).filter((c) => tagOf(c) === 'li')) {
+  for (const item of childElements(element).filter(
+    (c) => tagOf(c) === 'li' || hasClass(c, 'ltx_item'),
+  )) {
     const tagSpan = childWhere(item, (c) => hasClass(c, 'ltx_tag'));
     const tagText = textOfElement(tagSpan);
     const blocks = flowBlocks(
@@ -327,8 +346,19 @@ function listBlock(element: Element, ctx: LatexmlContext): Block[] {
     if (blocks.length > 0) items.push(blocks);
   }
   if (items.length === 0) return [];
-  const list: ListBlock = { type: 'list', items, ordered: tagOf(element) === 'ol' && !custom };
+  const ordered = tagOf(element) === 'ol' || hasClass(element, 'ltx_enumerate');
+  const list: ListBlock = { type: 'list', items, ordered: ordered && !custom };
   return [list];
+}
+
+/** A term of a description list: a `<dt>`, or, in a list written as spans, an item with only its tag in it. */
+function isTerm(item: Element): boolean {
+  return (
+    tagOf(item) === 'dt' ||
+    (hasClass(item, 'ltx_item') &&
+      item.childElementCount > 0 &&
+      childElements(item).every((part) => hasClass(part, 'ltx_tag')))
+  );
 }
 
 /** A description list: `**term** — definition` per item. */
@@ -336,8 +366,9 @@ function descriptionList(element: Element, ctx: LatexmlContext): Block[] {
   const items: Block[][] = [];
   let term = '';
   for (const child of childElements(element)) {
-    if (tagOf(child) === 'dt') term = inlineText(child, ctx);
-    else if (tagOf(child) === 'dd') {
+    // The source sets most terms in bold itself.
+    if (isTerm(child)) term = inlineText(child, ctx).replace(/\*\*/g, '');
+    else if (tagOf(child) === 'dd' || hasClass(child, 'ltx_item')) {
       const blocks = flowBlocks(childNodes(child), ctx);
       const [first] = blocks;
       if (term && first?.type === 'paragraph')

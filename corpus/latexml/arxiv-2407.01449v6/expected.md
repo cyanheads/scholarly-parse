@@ -238,6 +238,80 @@ This work is partially supported by Illuin Technology, and by a grant from ANRT 
 
 **Query Generation.** To increase the efficiency of our query generation scheme and to limit API calls, we generate at most 3 questions per image. From all the documents collected, we randomly sample 10,000 images per theme and call Claude-3 Sonnet with the following prompt:
 
+> You are an assistant specialized in Multimodal RAG tasks.
+>
+> The task is the following: given an image from a pdf page, you will have to
+>
+> generate questions that can be asked by a user to retrieve information from
+>
+> a large documentary corpus.
+>
+> The question should be relevant to the page, and should not be too specific
+>
+> or too general. The question should be about the subject of the page, and
+>
+> the answer needs to be found in the page.
+>
+> Remember that the question is asked by a user to get some information from a
+>
+> large documentary corpus that contains multimodal data. Generate a question
+>
+> that could be asked by a user without knowing the existence and the content
+>
+> of the corpus.
+>
+> Generate as well the answer to the question, which should be found in the
+>
+> page. And the format of the answer should be a list of words answering the
+>
+> question.
+>
+> Generate at most THREE pairs of questions and answers per page in a dictionary
+>
+> with the following format, answer ONLY this dictionary NOTHING ELSE:
+>
+> {
+>
+> "questions": [
+>
+> {
+>
+> "question": "XXXXXX",
+>
+> "answer": ["YYYYYY"]
+>
+> },
+>
+> {
+>
+> "question": "XXXXXX",
+>
+> "answer": ["YYYYYY"]
+>
+> },
+>
+> {
+>
+> "question": "XXXXXX",
+>
+> "answer": ["YYYYYY"]
+>
+> },
+>
+> ]
+>
+> }
+>
+> where XXXXXX is the question and [’YYYYYY’] is the corresponding list of answers
+>
+> that could be as long as needed.
+>
+> Note: If there are no questions to ask about the page, return an empty list.
+>
+> Focus on making relevant questions concerning the page.
+>
+> Here is the page:
+
 **Human Validation.** We manually validate every single synthetically created query in *ViDoRe* to ensure quality, query relevance, and consistency with the benchmark objective of evaluating retrieval in practical industrial settings. During this step, we randomly assign document-pair queries to 4 volunteer annotators and instruct them to filter out queries that do not fit the above-listed criteria. We also instruct annotators to flag any documents they deem to contain PII information or content not suited for an academic benchmark. No flag was raised during the entirety of the process, validating our prior PDF collection strategy. 100 queries per topic are collected in this manner. Annotators are colleagues and collaborators of the authors who volunteered to help. Each annotator spent approximately 3 hours filtering the larger query set down to 100 high-quality queries per topic.
 
 ### A.3 Training Dataset
@@ -295,6 +369,8 @@ To ensure comparison fairness, the latencies of the different retrieval systems 
 ### B.5 Captioning
 
 Examples of captions generated for visually rich document chunks with Claude-3 Sonnet are shown in Figure 5 and Figure 4. The prompt used for generating the description is the following:
+
+> You are an assistant specialized in document analysis. Given a table or a figure, you have to provide a detailed summary of the content in maximum 3000 characters. Your summary should be qualitative and not quantitative. Here is the table/figure to analyze: {image}. Answer ONLY with the caption of the table/figure.
 
 ![Figure 4](https://arxiv.org/html/2407.01449v6/ex_figure_caption.png)
 

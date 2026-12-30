@@ -60,16 +60,16 @@ This section describes the methodology used to develop the WebFAQ Q&A dataset, i
 
 |  |  |
 | --- | --- |
-| **What is a collision waiver?** | Kaj je opustitev od trka? (slv) |
-| **How is it like working at Coveo?** | Comment c’est travailler chez Coveo? (fra) |
+| **What** is a collision waiver? | Kaj je opustitev od trka? (slv) |
+| **How** is it like working at Coveo? | Comment c’est travailler chez Coveo? (fra) |
 | **Is, are, do, does** | Do I need to call ahead? (eng) |
-| **Which sports are popular in Norway?** | Hvilke idretter er populære i Norge? (nor) |
+| **Which** sports are popular in Norway? | Hvilke idretter er populære i Norge? (nor) |
 | **Can, will, may, shall** | Can you guarantee ADA compliance? (eng) |
-| **[No Question Word] Fire Extinguishers** | 消火器 (jpn) |
-| **When will my test results come out?** | Kapan hasil tes saya keluar? (msa) |
-| **Where are the In-person Voting Points?** | On estan els Punts de Votació Presencial? (cat) |
-| **Why does Jekkle promo code not work?** | 為什麼Jekkle促銷碼無效? (zho) |
-| **Who is WordPress suitable for?** | Für wen eignet sich WordPress? (deu) |
+| **[No Question Word]** Fire Extinguishers | 消火器 (jpn) |
+| **When** will my test results come out? | Kapan hasil tes saya keluar? (msa) |
+| **Where** are the In-person Voting Points? | On estan els Punts de Votació Presencial? (cat) |
+| **Why** does Jekkle promo code not work? | 為什麼Jekkle促銷碼無效? (zho) |
+| **Who** is WordPress suitable for? | Für wen eignet sich WordPress? (deu) |
 
 ### 3.1 Data Source
 

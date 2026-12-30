@@ -45,7 +45,7 @@ import { kindFromTitle } from '../../model/section-kinds.js';
 import { createGridBudget } from '../../model/table-grid.js';
 import { flowBlocks, parseSection } from './blocks.js';
 import type { LatexmlContext } from './context.js';
-import { addBlocks } from './floats.js';
+import { addBlocks, warnCaptionTables } from './floats.js';
 import { inlineRun, inlineText } from './inline.js';
 
 /** Options for {@link parseLatexml}. */
@@ -93,10 +93,12 @@ async function readLatexml(
   const ctx: LatexmlContext = {
     baseUrl: options.baseUrl,
     blockHolders: new WeakMap(),
+    captionTables: new Set(),
     diag: createDiagnostics(),
     footnotes: [],
     gridBudget: createGridBudget(),
     looseFigures: new WeakSet(),
+    reportedDrawings: new WeakSet(),
     sectionIds: new Set(),
   };
   if (droppedTags > 0) ctx.diag.warn('truncated-input', truncatedNestingMessage(droppedTags));
@@ -116,6 +118,7 @@ async function readLatexml(
   if (!metadata.title) ctx.diag.warn('no-title', 'The paper has no title');
   if (abstracts.length === 0) ctx.diag.warn('no-abstract', 'The paper has no abstract');
   if (body.length === 0) ctx.diag.warn('no-body', 'The paper has no body text');
+  warnCaptionTables(ctx);
 
   const flavor =
     /ar5iv/i.test(options.baseUrl ?? '') ||
