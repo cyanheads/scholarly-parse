@@ -15,7 +15,7 @@ bun run devcheck   # the gate — green before declaring any work complete, and 
 
 `bun run devcheck` (`scripts/devcheck.ts`) runs Biome with `--write --error-on-warnings`, typecheck, a clean build, the full test suite including the corpus on Bun and then on Node, the changelog and attribution checks, `publint`, `attw` (ESM-only profile), `test:package`, the skill-symlink check, and `bun audit` at high severity. Warnings are failures. Run it raw: Biome auto-fixes formatting, so filtering its output hides what it changed.
 
-The two test lanes run one after the other, since the linear-time tests measure wall-clock time. Under `bun run`, `bunfig.toml`'s `[run] bun = true` puts Bun's `node` shim first on `PATH`, so a bare `node` there is Bun: the Node lane runs the binary `scripts/node-binary.ts` finds past it, and `tests/runtime.ts` fails any lane that lands on the other runtime.
+The two test lanes run one after the other: the linear-time tests measure CPU time, which a loaded machine still stretches. Under `bun run`, `bunfig.toml`'s `[run] bun = true` puts Bun's `node` shim first on `PATH`, so a bare `node` there is Bun: the Node lane runs the binary `scripts/node-binary.ts` finds past it, and `tests/runtime.ts` fails any lane that lands on the other runtime.
 
 ## Running it
 

@@ -4,8 +4,9 @@
  * commit. Sequential steps, loud output, non-zero exit on any failure. Warnings are
  * failures: Biome runs with `--error-on-warnings`, so a green run means zero
  * diagnostics. Biome also auto-fixes formatting, so read the output raw. The suite runs
- * once on Bun and once on Node, one lane after the other (the linear-time tests are
- * wall-clock); `tests/runtime.ts` fails a lane that lands on the other runtime.
+ * once on Bun and once on Node, one lane after the other (the linear-time tests measure CPU
+ * time, which load stretches); `tests/runtime.ts` fails a lane that lands on the other
+ * runtime.
  * @module scripts/devcheck
  */
 import { spawnSync } from 'node:child_process';
