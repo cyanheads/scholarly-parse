@@ -1025,6 +1025,21 @@ describe('a line that opens with “keyword”', () => {
     expect(contents(document.body)).toEqual([['Introduction', [TEXT.join(' ')]]]);
   });
 
+  it('ends a sentence with a full stop after it in lower case', async () => {
+    const text = [
+      'We searched four databases for trials of the pruning of trees, each under a second',
+      'keyword. We searched them twice, and found forty trials in all, ten of them in full.',
+      ...ABSTRACT,
+    ];
+    const document = await parse([
+      TITLE,
+      heading('Introduction', 680),
+      ...lines(undefined, 660, text),
+    ]);
+    expect(document.metadata.keywords).toBeUndefined();
+    expect(contents(document.body)).toEqual([['Introduction', [text.join(' ')]]]);
+  });
+
   it('goes on with an abstract, and names no list where it is a compound’s first part', async () => {
     for (const word of ['keyword', 'keyword-based']) {
       const abstract = TEXT.map((text) => text.replace(/^keyword/, word));
@@ -1048,6 +1063,7 @@ describe('a line that opens with “keyword”', () => {
     ['a mark after a label in lower case', 'keywords: Orchards; Pruning', 630],
     ['a mark after the label, in the body', 'Keywords: Orchards; Pruning.', 540],
     ['a dash after the label, in the body', 'Key words — Orchards, Pruning.', 540],
+    ['a full stop after a capitalized label, in the body', 'Keywords. Orchards; Pruning.', 540],
   ])('is a list’s with %s', async (_, list, y) => {
     const document = await parse([
       TITLE,
