@@ -662,6 +662,19 @@ describe('PDF reference entries broken over lines', () => {
         ['A. J. 2001. https://doi.org/10.1016/j.cell', '.2019.01.001'],
         '10.1016/j.cell.2019.01.001',
       ],
+      // A DOI’s own `.10.` is no prefix broken off (#116).
+      [
+        ['A. J. 2001. https://doi.org/10.1016/j.cell.2013.10.', '034, PMID: 24267896'],
+        '10.1016/j.cell.2013.10.034',
+      ],
+      [
+        ['A. J. 2001. https://doi.org/10.', '1016/j.cell.2013.10.', '034'],
+        '10.1016/j.cell.2013.10.034',
+      ],
+      [
+        ['A. J. 2001. https://doi.org/10.1016/s0300-9084(03)', '00048-8 PMID: 12765785'],
+        '10.1016/s0300-9084(03)00048-8',
+      ],
     ] as [string[], string][]) {
       const entry = await first(...broken);
       expect(entry?.doi, broken.join(' | ')).toBe(doi);
@@ -675,6 +688,10 @@ describe('PDF reference entries broken over lines', () => {
     expect(prose?.text).toMatch(/nrmicro840 PMID: 15083155$/);
     const next = await first('A. https://doi.org/10.1234/abc.', 'Accessed 15 Nov 2017.');
     expect(next).toMatchObject({ doi: '10.1234/abc' });
+    // A bracket around the DOI ends it, whatever comes next.
+    const bracketed = await first('A. J. (doi:10.1234/abc)', '2017 edition.');
+    expect(bracketed).toMatchObject({ doi: '10.1234/abc' });
+    expect(bracketed?.text).toMatch(/abc\) 2017 edition\.$/);
     expect((await first('A. J. https://www.cdc.', 'gov/nchs/hus14.pdf. Accessed 2017.'))?.url).toBe(
       'https://www.cdc.gov/nchs/hus14.pdf',
     );

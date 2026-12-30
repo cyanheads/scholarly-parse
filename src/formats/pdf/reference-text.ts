@@ -14,6 +14,12 @@ const BREAK_AFTER = /[-/_:=&?%#(]$/;
 /** What an address goes on with after a full stop: a word with a digit or slash in it, or one letter. */
 const GOES_ON = /^(?:\d|\p{L}[^\s[]*[\d/]|\p{Ll}(?:[.,)]|$))/u;
 
+/** A DOI's prefix and the slash after it: what breaks past them is the DOI's suffix. */
+const DOI_PREFIX = /\b10\.\d{4,9}\//;
+
+/** Brackets inside a DOI, ending it so far: `s0300-9084(03)`, but not those around one: `DOI:(10.1234/abc)`. */
+const OWN_BRACKETS = /[^\s()]\([^\s()/]*\)$/;
+
 /** What starts a new word whatever comes before it: an identifier's label, or a note of when a page was read. */
 const LABEL =
   /^(?:PMC?ID|doi:|https?:|\[|\(?(?:accessed|available|cited|last|retrieved|updated)\b)/i;
@@ -29,12 +35,15 @@ function pmidGoesOn(before: string, head: string): boolean {
   return start !== undefined && rest !== undefined && start.length + rest.length <= 8;
 }
 
-/** Whether an address ending a line with `tail` goes on in `head`, the next line's first word. */
-function addressGoesOn(tail: string, head: string): boolean {
+/**
+ * Whether an address ending a line with `tail` goes on in `head`, the next line's first word.
+ * `inDoi` says that it is a DOI whose prefix is whole.
+ */
+function addressGoesOn(tail: string, head: string, inDoi: boolean): boolean {
   if (LABEL.test(head)) return false;
   // A DOI's prefix broken off alone, not a volume or a page that is ten.
-  if (/(?:^|\D)10\.$/.test(tail)) return /^\d{4,9}\//.test(head);
-  if (tail.endsWith('.')) return GOES_ON.test(head);
+  if (!inDoi && /(?:^|\D)10\.$/.test(tail)) return /^\d{4,9}\//.test(head);
+  if (tail.endsWith('.') || (inDoi && OWN_BRACKETS.test(tail))) return GOES_ON.test(head);
   return BREAK_AFTER.test(tail) || /^[./_-][\p{L}\d]/u.test(head);
 }
 
@@ -44,17 +53,22 @@ export function entryText(lines: Line[], printed: PrintedWords): { plain: string
   const marked: string[] = [];
   // Whether the line before ends in an address, which a line of one word can carry on.
   let address = false;
+  let inDoi = false;
   let before = '';
   for (const line of lines) {
     const own = line.text;
     const tail = before.slice(before.lastIndexOf(' ') + 1);
     const [head = ''] = own.split(' ', 1);
-    const goesOn: boolean = address ? addressGoesOn(tail, head) : pmidGoesOn(before, head);
+    const goesOn: boolean = address ? addressGoesOn(tail, head, inDoi) : pmidGoesOn(before, head);
     // An address that ends its line ends there whatever mark it ends in: `https://a.org/en/`.
     const closing = goesOn ? 'close' : address ? 'space' : breakAfter(tail, own, printed);
     appendLine(plain, own, closing);
     appendLine(marked, lineMarkdown(line), closing);
-    address = ADDRESS.test(own.slice(own.lastIndexOf(' ') + 1)) || (goesOn && !own.includes(' '));
+    const last = own.slice(own.lastIndexOf(' ') + 1);
+    // A line of one word that goes on with an address is more of it, down to its own end.
+    const carries: boolean = goesOn && last === own;
+    address = carries || ADDRESS.test(last);
+    inDoi = (carries && inDoi) || DOI_PREFIX.test(carries ? tail + last : last);
     before = own;
   }
   // Joined whole, so only the seams between emphasized lines are left to it.
