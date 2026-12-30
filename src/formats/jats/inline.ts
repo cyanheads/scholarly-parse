@@ -250,7 +250,7 @@ function inlineNode(node: XmlNode, ctx: JatsContext): string {
     case 'tex-math':
       return inlineMath(cleanTex(rawText(children)));
     case 'alternatives': {
-      const chosen = selectAlternative(node) ?? children.find(isPicture);
+      const chosen = selectAlternative(node) ?? pictureAmong(children);
       return chosen ? inlineNode(chosen, ctx) : '';
     }
     case 'media':
@@ -280,14 +280,18 @@ function inlineNode(node: XmlNode, ctx: JatsContext): string {
   }
 }
 
-function isPicture(node: XmlNode): boolean {
-  return ['graphic', 'inline-graphic'].includes(tagNameOf(node) ?? '');
+/** The picture to show of one published in several formats: the first at a web address, else the first. */
+function pictureAmong(renderings: XmlNodeList): XmlNode | undefined {
+  const pictures = renderings.filter((node) =>
+    ['graphic', 'inline-graphic'].includes(tagNameOf(node) ?? ''),
+  );
+  return pictures.find((node) => /^https?:/i.test(attrOf(node, 'xlink:href') ?? '')) ?? pictures[0];
 }
 
 /**
- * A picture set in the text (a symbol in a legend, a drawing in a table cell): what the
- * source says it shows, else the picture. One with no web address, as deposits name their
- * files, leaves a marker, and a warning names the file.
+ * A picture set in the text (a symbol in a legend, a drawing in a table cell), as an image.
+ * One with no web address, as deposits name their files, leaves what the source says it
+ * shows, else a marker, and a warning names the file.
  */
 function picture(node: XmlNode, ctx: JatsContext): string {
   const href = attrOf(node, 'xlink:href');

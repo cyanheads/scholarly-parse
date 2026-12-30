@@ -51,6 +51,18 @@ describe('files and pictures set in the text', () => {
     ]);
   });
 
+  it('names one file of each `<alternatives>` in a supplement that holds others', () => {
+    const document = parseBody(
+      '<sec><title>Results</title><supplementary-material><media xlink:href="a.pdf"/>' +
+        '<alternatives><media xlink:href="b.tif"/><media specific-use="web" xlink:href="b.png"/>' +
+        '</alternatives></supplementary-material></sec>',
+    );
+    expect(blocksOfType(document, 'supplement').map(({ href }) => href)).toEqual([
+      'a.pdf',
+      'b.png',
+    ]);
+  });
+
   it('names the file of a supplement linked in a sentence (#105)', () => {
     // PMC8576529, as the American Society for Microbiology deposits its supplements.
     const document = parseBody(
@@ -79,6 +91,13 @@ describe('files and pictures set in the text', () => {
       'Elevations ([image] 800 m; ![image](https://a.co/g010.jpg) 950 m).',
       'Press [the K key] and [image].',
     ]);
+    expect(
+      paragraphTexts(
+        parseBody(
+          `<p><alternatives>${picture('xlink:href="a.tif"')}${picture('xlink:href="https://a.co/a.png"')}</alternatives></p>`,
+        ),
+      ),
+    ).toEqual(['![image](https://a.co/a.png)']);
     expect(blocksOfType(document, 'table')[0]?.rows).toEqual([['[image]', '1']]);
     expect(toMarkdown(document)).toContain('; ![image](https://a.co/g010.jpg) 950 m');
     expect(toText(document)).toContain('Elevations ([image] 800 m; [image] 950 m).');

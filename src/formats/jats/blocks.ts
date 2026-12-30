@@ -359,12 +359,17 @@ function webRendering(alternatives: XmlNode): XmlNode | undefined {
   );
 }
 
-/** The files a `<supplementary-material>` holds past the one its own block names, a supplement each. */
+/**
+ * The files a `<supplementary-material>` holds past the one its own block names, a supplement
+ * each: one for an `<alternatives>`, which is one file in several formats.
+ */
 function moreFiles(node: XmlNode, ctx: JatsContext): Block[] {
   if (tagNameOf(node) !== 'supplementary-material') return [];
   const [named] = assetPointers(node);
   return childrenOf(node)
-    .filter((child) => child !== named && POINTER_TAGS.has(tagNameOf(child) ?? ''))
+    .map((child) => (tagNameOf(child) === 'alternatives' ? webRendering(child) : child))
+    .filter((file) => file !== undefined)
+    .filter((file) => file !== named && POINTER_TAGS.has(tagNameOf(file) ?? ''))
     .map((file) => supplement(file, ctx));
 }
 
