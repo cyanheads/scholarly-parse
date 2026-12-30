@@ -1,6 +1,6 @@
 # scholarly-parse - Directory Structure
 
-Generated on: 2026-12-27 17:14:53
+Generated on: 2026-12-30 22:09:26
 
 ```text
 scholarly-parse/
@@ -113,6 +113,7 @@ scholarly-parse/
 │   │   ├── latexml/
 │   │   │   ├── blocks.ts
 │   │   │   ├── context.ts
+│   │   │   ├── drawings.ts
 │   │   │   ├── floats.ts
 │   │   │   ├── index.ts
 │   │   │   ├── inline.ts

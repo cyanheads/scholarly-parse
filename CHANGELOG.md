@@ -2,6 +2,10 @@
 
 All notable changes to this project. Each entry links to its full per-version file in [changelog/](changelog/).
 
+## [0.4.1](changelog/0.4.x/0.4.1.md) — 2026-12-30
+
+parseLatexml keeps boxed text and captions it dropped, parseJats names every supplement file and marks pictures in text, and parsePdf reads pages whose box does not start at 0.
+
 ## [0.4.0](changelog/0.4.x/0.4.0.md) — 2026-12-27
 
 parsePdf gives figures the pictures embedded in the file, loaded by the new pdfImageLoader, and reads abstracts, introductions, references, tables, captions, and nested headings it used to drop or misplace.
