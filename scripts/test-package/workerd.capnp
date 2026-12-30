@@ -13,5 +13,5 @@ const main :Workerd.Worker = (
     (name = "worker", esModule = embed "worker.bundle.mjs"),
     (name = "fixtures", json = embed "fixtures.json"),
   ],
-  compatibilityDate = "2026-12-17",
+  compatibilityDate = "2026-12-23",
 );
