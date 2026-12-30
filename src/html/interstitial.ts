@@ -100,22 +100,45 @@ const BARE_ERROR =
 
 /** A sign-in form's heading: a site sends a reader without access there from the article's address. */
 const SIGN_IN = /^(?:log[ -]?in|sign[ -]?in)$/i;
-const SIGN_IN_TITLE = /^(?:log[ -]?in|sign[ -]?in)\b/i;
 const PASSWORD_FIELD = /<input\b[^<>]*\btype=["']?password/i;
 
-/** A tag naming the work a page holds, as `parseHtml` reads one: Highwire's, Digital Commons' copy of it, or Dublin Core's. */
-const TITLE_TAG = /\bname=["']?(?:(?:bepress_)?citation_title|dc\.title)["'\s]/i;
-const TAG_CONTENT = /\bcontent=(?:"([^"]*)"|'([^']*)')/i;
+/** Highwire's tag naming a paper, or Digital Commons' copy of it. Only a paper's own page carries one, whatever its title. */
+const PAPER_TITLE_TAG = /\bname=["']?(?:bepress_)?citation_title["'\s]/i;
+
+/** Dublin Core's title tag. */
+const DC_TITLE_TAG = /\bname=["']?dc\.title["'\s]/i;
+
+/** A tag's `content`, up to its closing quote or the `<` that {@link META_TAG} stops at. */
+const TAG_CONTENT = /\bcontent=(?:"([^"]*)|'([^']*))/i;
+
+const PAGE_TITLE = /<title\b[^<>]*>([^<]*)/i;
+
+/** The name a site gives its sign-in page: `Sign in to your account`, `User login`. */
+const SIGN_IN_NAME = /^(?:log|sign)[ -]?in\b|\b(?:log|sign)[ -]?in$/i;
+
+/** Whether a title names a sign-in or error page, alone or beside its site's name: `Journal of Trees | Sign in`. */
+function namesStandIn(title: string): boolean {
+  return [title, ...title.split(/ [|·•–—-] |: /)].some((name) =>
+    [SIGN_IN_NAME, HTTP_ERROR, BARE_ERROR].some((page) => page.test(name)),
+  );
+}
 
 /**
- * True for a tag that names a work. Some sites write `DC.title` on every page, their sign-in
- * and error pages too, so one with such a page's name in it names none.
+ * Whether a page's tags name the work it holds. Some sites write `DC.title` on every page,
+ * their sign-in and error pages too, so it counts only where neither it nor the page's own
+ * title names such a page.
  */
-function namesWork(tag: string): boolean {
-  if (!TITLE_TAG.test(tag)) return false;
-  const [, double, single] = TAG_CONTENT.exec(tag) ?? [];
-  const title = headingText(double ?? single ?? '');
-  return title !== '' && ![SIGN_IN_TITLE, HTTP_ERROR, BARE_ERROR].some((page) => page.test(title));
+function namesWork(metaTags: readonly string[], html: string): boolean {
+  if (metaTags.some((tag) => PAPER_TITLE_TAG.test(tag))) return true;
+  const titles = metaTags
+    .filter((tag) => DC_TITLE_TAG.test(tag))
+    .map((tag) => {
+      const [, double, single] = TAG_CONTENT.exec(tag) ?? [];
+      return headingText(double ?? single ?? '');
+    })
+    .filter(Boolean);
+  if (titles.length === 0) return false;
+  return ![...titles, headingText(PAGE_TITLE.exec(html)?.[1] ?? '')].some(namesStandIn);
 }
 
 /**
@@ -131,7 +154,7 @@ function namesWork(tag: string): boolean {
 export function standInFailure(html: string): ParseFailure | undefined {
   if (html.length > MAX_INTERSTITIAL_CHARS) return;
   const metaTags = html.match(META_TAG) ?? [];
-  if (metaTags.some(namesWork)) return;
+  if (namesWork(metaTags, html)) return;
   if (visibleText(html).length > MAX_INTERSTITIAL_TEXT) return;
   const headings = Array.from(html.matchAll(HEADING), (match) => headingText(match[2] ?? ''));
   if (headings.some((heading) => CONVERSION_FAILED.test(heading)))

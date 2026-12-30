@@ -231,6 +231,8 @@ describe('interstitials', () => {
       for (const tag of [
         '',
         '<meta name="DC.title" content="Sign in | Journal of Tests">',
+        '<meta name="DC.title" content="Journal of Tests - Log in">',
+        '<title>Sign in | Journal of Tests</title><meta name="DC.title" content="Journal of Tests">',
         '<meta name="DC.title" content="">',
         '<meta name="DC.title.alternative" content="Pruning">',
       ])
@@ -238,6 +240,17 @@ describe('interstitials', () => {
           message: 'The page is a sign-in page, not the document',
           reason: 'blocked',
         });
+    });
+
+    it('takes any `citation_title` for a paper’s, and no `DC.title` on an error page', () => {
+      const guarded = (title: string) =>
+        `<html><head><meta name="citation_title" content="${title}"><script src="https://challenges.cloudflare.com/a.js"></script></head><body><h1>A paper</h1></body></html>`;
+      for (const title of ['Growth of <i>E. coli</i>', '<i>E. coli</i>', 'Login habits', ''])
+        expect(standInFailure(guarded(title)), title).toBeUndefined();
+      const missing = (title: string) =>
+        `<html><head><meta name="DC.title" content="${title}"></head><body><h1>404 Not Found</h1></body></html>`;
+      for (const title of ['404 Not Found | Journal of Tests', 'Journal of Tests: 404 Not Found'])
+        expect(standInFailure(missing(title)), title).toMatchObject({ reason: 'blocked' });
     });
 
     it('reads a page as a paper when its error-like title is not a status line alone', async () => {
