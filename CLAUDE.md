@@ -1,5 +1,11 @@
 # scholarly-parse
 
+**Visibility:** public
+**GitHub Issues:** yes — run `gh issue list` before starting; file what you don't fix
+**Releases:** yes — version bump, dated changelog, annotated tag, GitHub Release
+**Gate:** `bun run devcheck`
+**Ships to:** npm, on release
+
 A TypeScript library that parses scholarly papers — JATS XML, Grobid TEI, arXiv LaTeXML HTML, publisher article HTML, and PDF — into one document model (`ScholarlyDocument`) and renders it as Markdown. Published to npm as `scholarly-parse` (unscoped — never add a scope on any surface). Apache-2.0, public repo, runs on Bun, Node ≥22, and Cloudflare Workers.
 
 **Orientation:** this file is the behavioral layer. `docs/design.md` holds the scope, public API, model outline, format table, quality engine, and decisions; `corpus/README.md` holds the fixture rules. Skills live in `skills/` (`.claude/skills` and `.agents/skills` are symlinks to it) — run `bun run list-skills` for the index.
